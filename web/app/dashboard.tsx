@@ -105,6 +105,14 @@ export default function Dashboard({
     conclusion: string | null;
     html_url: string | null;
     name: string | null;
+    report?: {
+      verdict: string;
+      total: number;
+      passed: number;
+      failed: number;
+      failedIds: string[];
+      scenarioIds: string[];
+    } | null;
   } | null>(null);
   const [updated, setUpdated] = useState("");
   const problem = catalog.find((p) => p.id === id);
@@ -595,46 +603,58 @@ export default function Dashboard({
                           : `Commits ${files[lang]} to your connected GitHub account and triggers judging.`}
                       </p>
                       {published && (
-                        <p>
-                          Pushed{" "}
-                          {published.url ? (
-                            <a
-                              href={published.url}
-                              target="_blank"
-                              rel="noreferrer"
-                            >
+                        <div>
+                          <p>
+                            Pushed{" "}
+                            {published.url ? (
+                              <a
+                                href={published.url}
+                                target="_blank"
+                                rel="noreferrer"
+                              >
+                                <code>{published.sha.slice(0, 9)}</code>
+                              </a>
+                            ) : (
                               <code>{published.sha.slice(0, 9)}</code>
-                            </a>
-                          ) : (
-                            <code>{published.sha.slice(0, 9)}</code>
-                          )}
-                          {workflowRun && (
-                            <>
-                              {" · "}
-                              {workflowRun.status === "completed"
-                                ? workflowRun.conclusion === "success"
-                                  ? "Checks passed"
-                                  : `Checks ${workflowRun.conclusion ?? "failed"}`
-                                : workflowRun.status === "permission_required"
-                                  ? workflowRun.name
-                                  : workflowRun.status === "none"
-                                    ? "Waiting for workflow (ensure .github/workflows exists on this branch)…"
-                                    : `Workflow ${workflowRun.status.replace("_", " ")}…`}
-                              {workflowRun.html_url && (
-                                <>
-                                  {" "}
-                                  <a
-                                    href={workflowRun.html_url}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                  >
-                                    View run
-                                  </a>
-                                </>
-                              )}
-                            </>
-                          )}
-                        </p>
+                            )}
+                            {workflowRun && (
+                              <>
+                                {" · "}
+                                {workflowRun.status === "completed"
+                                  ? workflowRun.report
+                                    ? `${workflowRun.report.verdict} · ${workflowRun.report.passed}/${workflowRun.report.total} scenarios passed`
+                                    : workflowRun.conclusion === "success"
+                                      ? "Checks passed"
+                                      : `Checks ${workflowRun.conclusion ?? "failed"}`
+                                  : workflowRun.status === "permission_required"
+                                    ? workflowRun.name
+                                    : workflowRun.status === "none"
+                                      ? "Waiting for workflow (ensure .github/workflows exists on this branch)…"
+                                      : `Workflow ${workflowRun.status.replace("_", " ")}…`}
+                                {workflowRun.html_url && (
+                                  <>
+                                    {" "}
+                                    <a
+                                      href={workflowRun.html_url}
+                                      target="_blank"
+                                      rel="noreferrer"
+                                    >
+                                      View run
+                                    </a>
+                                  </>
+                                )}
+                              </>
+                            )}
+                          </p>
+                          {workflowRun?.report?.failedIds?.length ? (
+                            <p>
+                              Failed scenarios:{" "}
+                              <code>
+                                {workflowRun.report.failedIds.join(", ")}
+                              </code>
+                            </p>
+                          ) : null}
+                        </div>
                       )}
                     </div>
                     <button

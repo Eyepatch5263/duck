@@ -390,6 +390,7 @@ export async function getWorkflowRunStatus(
   }
   const data = (await runsRes.json()) as {
     workflow_runs?: {
+      id: number;
       status: string;
       conclusion: string | null;
       html_url: string;
@@ -398,12 +399,77 @@ export async function getWorkflowRunStatus(
   };
   const latest = data.workflow_runs?.[0];
   if (!latest) {
-    return { status: "none", conclusion: null, html_url: null, name: null };
+    return {
+      status: "none",
+      conclusion: null,
+      html_url: null,
+      name: null,
+      report: null,
+    };
   }
+
+  let report: {
+    verdict: string;
+    total: number;
+    passed: number;
+    failed: number;
+    failedIds: string[];
+    scenarioIds: string[];
+  } | null = null;
+
+  if (latest.status === "completed") {
+    try {
+      const jobsRes = await fetch(
+        `https://api.github.com/repos/${repoFullName}/actions/runs/${latest.id}/jobs`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+            Accept: "application/vnd.github+json",
+          },
+          cache: "no-store",
+          signal: AbortSignal.timeout(10000),
+        },
+      );
+      if (jobsRes.ok) {
+        const jobsData = (await jobsRes.json()) as {
+          jobs?: { id: number; name: string }[];
+        };
+        const judgeJob =
+          jobsData.jobs?.find((j) => j.name.startsWith("Wallet")) ??
+          jobsData.jobs?.[jobsData.jobs.length - 1];
+        if (judgeJob) {
+          const logRes = await fetch(
+            `https://api.github.com/repos/${repoFullName}/actions/jobs/${judgeJob.id}/logs`,
+            {
+              headers: {
+                Authorization: `Bearer ${token}`,
+                Accept: "application/vnd.github+json",
+              },
+              cache: "no-store",
+              signal: AbortSignal.timeout(10000),
+            },
+          );
+          if (logRes.ok) {
+            const logText = await logRes.text();
+            const match = logText.match(
+              /\{"schemaVersion":1,[^\n\r]*"verdict":"[^"]+"[^\n\r]*\}/,
+            );
+            if (match) {
+              report = JSON.parse(match[0]);
+            }
+          }
+        }
+      }
+    } catch {
+      // Return workflow status without parsed report if log fetch fails.
+    }
+  }
+
   return {
     status: latest.status,
     conclusion: latest.conclusion,
     html_url: latest.html_url,
     name: latest.name,
+    report,
   };
 }
