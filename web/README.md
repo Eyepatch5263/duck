@@ -7,9 +7,11 @@ http://127.0.0.1:3000 on the same computer. This starts a loopback-only Next.js
 development server. The first run needs npm registry access. Alternatively run
 `cd web && npm ci && npm run dev`. Keep the sibling public folder intact.
 
-Select **Try the demo → Digital Wallet → Demo push · Rollback bug**.
-The browser will show four failed scenarios. Return to Wallet and select
-**Demo push · Correct** to compare. History stores both examples and Profile
+Select **Try the demo → Digital Wallet** to edit the public starter in the
+browser. Switch among Java, C++, C#, Python and Go, then save a private draft.
+Use **Demo push · Rollback bug** to view its four pre-recorded failed
+scenarios, then **Demo push · Correct** to compare. These sample reports are
+not produced from editor contents. History stores both examples and Profile
 summarizes replays. Try filtering the catalog or downloading a starter.
 A terminal and the five compilers are unnecessary for using the running demo.
 Only the first problem has a judge. The other nine are self-guided specifications.
@@ -19,6 +21,11 @@ buildround-demo.sqlite. It accepts two named recordings per language from
 lib/records.json. The CLI verifier compares these to fresh native reports.
 Demo pushes never contact GitHub or execute code. They have replay IDs and no
 Git commit. Deleting the local database resets all demo activity.
+
+Drafts are stored per user, problem version and language. In demo mode they
+live in the local SQLite database. The online editor loads the exact public
+`Solution` starter; it does not run or submit source code. The Publish control
+stays disabled until the secure judging backend is implemented.
 
 ## Test Better Auth sign-in locally
 
@@ -43,6 +50,7 @@ API. Use separate databases for development and live data.
 
    ```sh
    npx wrangler d1 execute buildround-dev --remote --file=migrations/0001_buildround.sql
+   npx wrangler d1 execute buildround-dev --remote --file=migrations/0002_drafts.sql
    ```
 
 3. In `.env.local`, set `BUILDROUND_DATABASE=d1`, `CLOUDFLARE_ACCOUNT_ID`,

@@ -101,3 +101,18 @@ test("push once, blocked, durable identity, no cross-user access", async () => {
   await db.unlink(alice.user);
   assert.equal(await send({ after: "b".repeat(40) }, "another"), 204);
 });
+test("solution drafts round-trip and stay isolated by owner and language", async () => {
+  const db = store(":memory:");
+  const source = "class Solution { // private draft\n}";
+  const updated = await db.saveDraft("alice", "wallet", "1", "java", source);
+  assert.equal(
+    (await db.draft("alice", "wallet", "1", "java"))?.source,
+    source,
+  );
+  assert.equal(await db.draft("bob", "wallet", "1", "java"), undefined);
+  assert.equal(await db.draft("alice", "wallet", "1", "python"), undefined);
+  await db.saveDraft("alice", "wallet", "1", "java", "updated source");
+  const saved = await db.draft("alice", "wallet", "1", "java");
+  assert.equal(saved?.source, "updated source");
+  assert.ok(saved?.updated >= updated);
+});

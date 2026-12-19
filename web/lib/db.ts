@@ -37,6 +37,9 @@ export function store(file: string, url?: string, remoteD1 = false) {
     await q(
       "CREATE TABLE IF NOT EXISTS runs (id text primary key,owner text,repo text,branch text,problem text,version text,lang text,sha text,delivery text unique,status text,created text,details text,unique(owner,repo,problem,version,lang,sha))",
     );
+    await q(
+      "CREATE TABLE IF NOT EXISTS drafts (owner text not null,problem text not null,version text not null,lang text not null,source text not null,updated text not null,primary key(owner,problem,version,lang))",
+    );
     await q("CREATE INDEX IF NOT EXISTS recent ON runs(owner,created)");
   })();
   return {
@@ -67,6 +70,38 @@ export function store(file: string, url?: string, remoteD1 = false) {
     async mine(owner: string) {
       await ready;
       return (await q<Repo>("select * from links where owner=?", owner))[0];
+    },
+    async draft(owner: string, problem: string, version: string, lang: string) {
+      await ready;
+      return (
+        await q<{ source: string; updated: string }>(
+          "select source,updated from drafts where owner=? and problem=? and version=? and lang=?",
+          owner,
+          problem,
+          version,
+          lang,
+        )
+      )[0];
+    },
+    async saveDraft(
+      owner: string,
+      problem: string,
+      version: string,
+      lang: string,
+      source: string,
+    ) {
+      await ready;
+      const updated = new Date().toISOString();
+      await q(
+        "insert into drafts(owner,problem,version,lang,source,updated) values(?,?,?,?,?,?) on conflict(owner,problem,version,lang) do update set source=excluded.source,updated=excluded.updated",
+        owner,
+        problem,
+        version,
+        lang,
+        source,
+        updated,
+      );
+      return updated;
     },
     async match(
       repo: string,

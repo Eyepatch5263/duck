@@ -38,8 +38,11 @@ try {
   );
   assert.equal(await page.locator(".card").count(), 1);
   await click("Digital Wallet");
-  await show("No setup needed");
+  await show("Write your implementation");
   await page.locator("main[data-ready=true]").waitFor();
+  await page.getByText("Solution.java", { exact: true }).first().waitFor();
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await show("Draft saved");
   for (const [lang, name] of Object.entries({
     Java: "Solution.java",
     "C++": "solution.hpp",
@@ -48,7 +51,9 @@ try {
     Python: "solution.py",
   })) {
     await click(lang);
-    const button = page.getByText("Download " + lang + " starter");
+    const button = page
+      .locator(".problem-sidebar")
+      .getByText("Download " + lang + " starter");
     await button.waitFor();
     const [download] = await Promise.all([
       page.waitForEvent("download"),
@@ -84,7 +89,7 @@ try {
   await other.goto(base + "/api/start");
   assert.equal((await other.goto(privateURL)).status(), 404);
   console.log(
-    "390px demo journey, 5 downloads, two replays, history, profile, user isolation passed",
+    "390px demo journey, online draft save, 5 downloads, two replays, history, profile, user isolation passed",
   );
 } finally {
   await browser.close();

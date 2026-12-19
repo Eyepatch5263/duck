@@ -1,15 +1,18 @@
 # BuildRound
 
 Run `sh demo` with Node.js 24 and npm. Open http://127.0.0.1:3000 and choose
-**Try the demo → Digital Wallet → Demo push · Correct**. No credentials needed.
-See [web setup](web/README.md) for the application and Clerk/GitHub steps.
+**Try the demo → Digital Wallet** to open the browser editor and save a private
+draft. No credentials needed. The two demo reports are pre-verified examples;
+they do not test editor contents. See [web setup](web/README.md) for the
+application, Better Auth and GitHub configuration.
 See [coverage](evaluator/COVERAGE.md) for the 13 scenarios and contract map.
 
 ## Local judge 1.2.0
 
 Start with [Digital Wallet v1](public/wallet/v1/README.md). Copy the specification
-and one language folder to your IDE. Run its public example locally. The judge
-accepts only bundled examples. It does not execute your edited starter.
+and one language folder to your IDE, or edit in the online workspace. Run the
+public example locally. The bundled judge accepts only trusted examples; it does
+not execute the source in your editor.
 
 ## Run
 

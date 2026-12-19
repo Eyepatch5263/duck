@@ -1,5 +1,6 @@
 "use client";
 import { Brand } from "./brand";
+import SolutionEditor from "./solution-editor";
 import { useState, useEffect, useRef } from "react";
 import { SignOutButton } from "./auth-buttons";
 import {
@@ -14,6 +15,13 @@ import {
   UserRound,
   LayoutGrid,
   Search,
+  Code2,
+  Save,
+  Clock3,
+  LockKeyhole,
+  FileCode2,
+  BookOpen,
+  ExternalLink,
 } from "lucide-react";
 import {
   catalog,
@@ -81,6 +89,12 @@ export default function Dashboard({
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [selected, select] = useState("");
   const [branch, setBranch] = useState("main");
+  const [source, setSource] = useState("");
+  const [draftState, setDraftState] = useState<
+    "loading" | "saved" | "unsaved" | "error"
+  >("loading");
+  const [saving, setSaving] = useState(false);
+  const [updated, setUpdated] = useState("");
   const problem = catalog.find((p) => p.id === id);
   const run = runs.find((r) => r.id === id);
   const detail = run && JSON.parse(run.details);
@@ -104,6 +118,55 @@ export default function Dashboard({
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
+  useEffect(() => {
+    if (view !== "problem" || id !== "wallet") return;
+    let alive = true;
+    setDraftState("loading");
+    setSource("");
+    (async () => {
+      try {
+        const [draftResponse, starterResponse] = await Promise.all([
+          fetch(`/api/draft?problem=wallet&version=1&lang=${lang}`, {
+            cache: "no-store",
+          }),
+          fetch(`/api/starter-source/${lang}`, { cache: "no-store" }),
+        ]);
+        if (!starterResponse.ok) throw new Error("Starter could not be loaded");
+        const starter = await starterResponse.json();
+        const saved = draftResponse.ok ? await draftResponse.json() : null;
+        if (!alive) return;
+        setSource(saved?.draft?.source ?? starter.source);
+        setUpdated(saved?.draft?.updated ?? "");
+        setDraftState(saved?.draft ? "saved" : "unsaved");
+      } catch {
+        if (alive) setDraftState("error");
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [view, id, lang]);
+  async function saveDraft() {
+    setSaving(true);
+    setError("");
+    try {
+      const response = await fetch("/api/draft", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ problem: "wallet", version: "1", lang, source }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Draft could not be saved");
+      setUpdated(result.updated);
+      setDraftState("saved");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Draft could not be saved");
+      setDraftState("error");
+    } finally {
+      setSaving(false);
+    }
+  }
   async function action(action: string, example?: string) {
     setBusy(true);
     setError("");
@@ -240,11 +303,33 @@ export default function Dashboard({
       ) : null}
       {view === "home" && (
         <>
-          <small>Practice / Library</small>
-          <h1>Choose a problem</h1>
-          <p>10 design briefs · 1 tested challenge · 5 languages</p>
-          <div className="filters">
-            <label>
+          <section className="page-heading library-heading">
+            <div>
+              <div className="eyebrow">
+                <span className="eyebrow-mark" /> YOUR PRACTICE SPACE
+              </div>
+              <h1>Choose a problem</h1>
+              <p>Machine-coding prompts built around real system behavior.</p>
+            </div>
+            <div className="heading-stats">
+              <div>
+                <strong>10</strong>
+                <span>problems</span>
+              </div>
+              <i />
+              <div>
+                <strong>05</strong>
+                <span>languages</span>
+              </div>
+              <i />
+              <div>
+                <strong>01</strong>
+                <span>tested</span>
+              </div>
+            </div>
+          </section>
+          <div className="catalog-toolbar">
+            <label className="searchbox">
               <Search />
               <input
                 placeholder="Search problems or topics"
@@ -277,6 +362,10 @@ export default function Dashboard({
               ))}
             </select>
           </div>
+          <div className="catalog-label">
+            <span>THE PROBLEM SET</span>
+            <span>{String(shown.length).padStart(2, "0")} PROMPTS</span>
+          </div>
           <div className="library">
             {shown.map((p) => (
               <a
@@ -284,17 +373,26 @@ export default function Dashboard({
                 className={"card " + (p.id === "wallet" ? "featured" : "")}
                 href={"/app/problem/" + p.id}
               >
-                <span className="number">
-                  {String(catalog.indexOf(p) + 1).padStart(2, "0")}
-                </span>
-                <div>
-                  <h3>{p.title}</h3>
-                  <p>{p.summary}</p>
+                <div className="card-topline">
+                  <span className="number">
+                    {String(catalog.indexOf(p) + 1).padStart(2, "0")}
+                  </span>
+                  <span className={"level " + p.level}>{p.level}</span>
                 </div>
-                <span className="topic">{p.tag}</span>
-                <span className={"level " + p.level}>{p.level}</span>
-                <span className="badge">{status(p.id)}</span>
-                <ArrowRight />
+                <div className="card-title-row">
+                  <h3>{p.title}</h3>
+                  {p.id === "wallet" && (
+                    <span className="tested-pill">
+                      <CheckCircle2 /> TESTED
+                    </span>
+                  )}
+                </div>
+                <p>{p.summary}</p>
+                <div className="card-footer">
+                  <span className="topic">{p.tag}</span>
+                  <span className="card-status">{status(p.id)}</span>
+                  <ArrowRight />
+                </div>
               </a>
             ))}
           </div>
@@ -308,10 +406,14 @@ export default function Dashboard({
           <a className="back" href="/app">
             <ArrowLeft /> All problems
           </a>
-          <h1>{problem.title}</h1>
-          <p>
-            {problem.level} · {problem.tag} · {status(problem.id)}
-          </p>
+          {problem.id !== "wallet" && (
+            <>
+              <h1>{problem.title}</h1>
+              <p>
+                {problem.level} · {problem.tag} · {status(problem.id)}
+              </p>
+            </>
+          )}
           {problem.id !== "wallet" ? (
             <article>
               <small>Design brief · v1</small>
@@ -323,43 +425,50 @@ export default function Dashboard({
               </p>
             </article>
           ) : (
-            <section className="columns">
-              <div>
-                <article>
-                  <small>Wallet / Contract v1</small>
-                  <h2>Requirements</h2>
-                  <p>{problem.spec}</p>
-                  <div className="spec">
-                    {("Each instance" + spec)
-                      .trim()
-                      .split("\n\n")
-                      .map((block, i) => (
-                        <div key={i}>
-                          {block.split(/\n(?=- |[1-5]\.)/).map((line, j) => (
-                            <p key={j}>
-                              {line
-                                .replace(/^- /, "")
-                                .split(
-                                  /(\[W[1-6]\]|[A-Z_]{4,}|[a-z]+\([^)]*\))/,
-                                )
-                                .map((part, k) =>
-                                  k % 2 ? <code key={k}>{part}</code> : part,
-                                )}
-                            </p>
-                          ))}
-                        </div>
-                      ))}
+            <>
+              <section className="problem-intro">
+                <div>
+                  <div className="eyebrow">
+                    PROBLEM 01 <span>/</span> TRANSACTIONS
                   </div>
-                </article>
-              </div>
-              <aside>
-                <article>
-                  <small>01 / Choose a language</small>
-                  <div className="chips">
+                  <h1>Digital Wallet</h1>
+                  <p>
+                    Move money safely. Build an implementation that keeps every
+                    transaction atomic.
+                  </p>
+                </div>
+                <span className="level Medium">MEDIUM</span>
+              </section>
+              <section className="editor-layout">
+                <div className="editor-card">
+                  <div className="editor-heading">
+                    <div>
+                      <small>
+                        <Code2 /> YOUR SOLUTION
+                      </small>
+                      <h2>Write your implementation</h2>
+                    </div>
+                    <span className={`save-state ${draftState}`}>
+                      <i />
+                      {draftState === "loading"
+                        ? "Loading starter"
+                        : draftState === "saved"
+                          ? "Draft saved"
+                          : draftState === "error"
+                            ? "Not saved"
+                            : "Unsaved changes"}
+                    </span>
+                  </div>
+                  <div
+                    className="language-tabs"
+                    role="tablist"
+                    aria-label="Programming language"
+                  >
                     {(Object.keys(languages) as Lang[]).map((l) => (
                       <button
-                        className={lang === l ? "" : "quiet"}
-                        aria-pressed={lang === l}
+                        role="tab"
+                        aria-selected={lang === l}
+                        className={lang === l ? "selected" : ""}
                         key={l}
                         onClick={() => setLang(l)}
                       >
@@ -367,30 +476,132 @@ export default function Dashboard({
                       </button>
                     ))}
                   </div>
-                  <a className="btn" download href={"/api/starter/" + lang}>
-                    <Download /> Download {languages[lang]} starter
-                  </a>
-                  <p>
-                    Edit <code>{files[lang]}</code> in your IDE.
-                  </p>
-                </article>
-                <article className="panel">
-                  <small>
-                    02 / {demo ? "Try a demo push" : "Connect GitHub"}
-                  </small>
-                  {demo ? (
-                    <>
-                      <h3>No setup needed</h3>
+                  {draftState === "loading" ? (
+                    <div className="editor-loading">
+                      Loading your starter file…
+                    </div>
+                  ) : (
+                    <SolutionEditor
+                      lang={lang}
+                      value={source}
+                      onChange={(value) => {
+                        setSource(value);
+                        setDraftState("unsaved");
+                      }}
+                      filename={files[lang]}
+                    />
+                  )}
+                  <div className="editor-actions">
+                    <span className="draft-meta">
+                      <Clock3 />
+                      {updated
+                        ? `Last saved ${new Date(updated).toLocaleString()}`
+                        : "Private draft · saved to your account"}
+                    </span>
+                    <button
+                      className="btn"
+                      disabled={
+                        saving ||
+                        draftState === "loading" ||
+                        draftState === "error"
+                      }
+                      onClick={saveDraft}
+                    >
+                      <Save />
+                      {saving ? "Saving…" : "Save draft"}
+                    </button>
+                  </div>
+                  {error && <p role="alert">{error}</p>}
+                  <div className="publish-box">
+                    <LockKeyhole />
+                    <div>
+                      <strong>Publish for judging</strong>
                       <p>
-                        Replay a previously verified {languages[lang]} run.
-                        Compare a correct wallet with one that debits too early.
-                        No repository is changed.
+                        Unavailable until a secure isolated runner and GitHub
+                        Actions integration are configured.
+                      </p>
+                    </div>
+                    <button
+                      className="quiet"
+                      disabled
+                      title="Judging is not configured yet"
+                    >
+                      Publish <ArrowRight />
+                    </button>
+                  </div>
+                </div>
+                <aside className="problem-sidebar">
+                  <article>
+                    <small>
+                      <BookOpen /> PROBLEM STATEMENT · V1
+                    </small>
+                    <h3>Digital Wallet</h3>
+                    <p>{problem.spec}</p>
+                    <details>
+                      <summary>Full requirements</summary>
+                      <div className="spec">
+                        {("Each instance" + spec)
+                          .trim()
+                          .split("\n\n")
+                          .map((block, i) => (
+                            <div key={i}>
+                              {block
+                                .split(/\n(?=- |[1-5]\.)/)
+                                .map((line, j) => (
+                                  <p key={j}>
+                                    {line
+                                      .replace(/^- /, "")
+                                      .split(
+                                        /(\[W[1-6]\]|[A-Z_]{4,}|[a-z]+\([^)]*\))/,
+                                      )
+                                      .map((part, k) =>
+                                        k % 2 ? (
+                                          <code key={k}>{part}</code>
+                                        ) : (
+                                          part
+                                        ),
+                                      )}
+                                  </p>
+                                ))}
+                            </div>
+                          ))}
+                      </div>
+                    </details>
+                  </article>
+                  <article>
+                    <small>
+                      <Download /> STARTER FILE
+                    </small>
+                    <p>
+                      Prefer a local editor? Download the starter and public
+                      tests.
+                    </p>
+                    <a
+                      className="btn quiet full-width"
+                      download
+                      href={`/api/starter/${lang}`}
+                    >
+                      <Download /> Download {languages[lang]} starter
+                    </a>
+                    <p>
+                      <code>{files[lang]}</code>
+                    </p>
+                  </article>
+                  {demo && (
+                    <article className="panel">
+                      <small>
+                        <GitBranch /> SAMPLE REPORTS
+                      </small>
+                      <h3>Try the deterministic checker</h3>
+                      <p>
+                        These are pre-verified examples and do not run the code
+                        in your editor.
                       </p>
                       <button
                         disabled={busy}
                         onClick={() => action("replay", "reference")}
                       >
-                        <GitBranch /> Demo push · Correct
+                        Demo push · Correct
                       </button>
                       <button
                         className="quiet"
@@ -399,29 +610,29 @@ export default function Dashboard({
                       >
                         Demo push · Rollback bug
                       </button>
-                    </>
-                  ) : (
-                    <>
+                    </article>
+                  )}
+                  {!demo && (
+                    <article>
+                      <small>
+                        <GitBranch /> GITHUB STATUS
+                      </small>
                       <p>
-                        Install the GitHub App on your personal account and
-                        choose selected repositories only. Use a dedicated
-                        repository with an existing branch.
+                        Existing GitHub integration is read-only. It records
+                        branch pushes, but cannot publish this editor draft or
+                        trigger a judge.
                       </p>
                       <a
-                        className="btn"
-                        href={
-                          "https://github.com/apps/" +
-                          slug +
-                          "/installations/new"
-                        }
+                        className="text-link"
+                        href={`https://github.com/apps/${slug}/installations/new`}
                         target="_blank"
                         rel="noreferrer"
                       >
-                        Install GitHub App ↗
+                        Install GitHub App <ExternalLink />
                       </a>
                       <button
+                        className="quiet full-width"
                         disabled={busy}
-                        className="quiet"
                         onClick={() => action("choices")}
                       >
                         Refresh repositories
@@ -429,17 +640,21 @@ export default function Dashboard({
                       {repos &&
                         (repos.length ? (
                           <>
-                            <select
-                              aria-label="Repository"
-                              onChange={(e) => select(e.target.value)}
-                            >
-                              {repos.map((r) => (
-                                <option key={r.repo} value={r.repo}>
-                                  {r.fullname}
-                                </option>
-                              ))}
-                            </select>
-                            <label>
+                            <label className="repo-field">
+                              Repository
+                              <select
+                                aria-label="Repository"
+                                value={selected}
+                                onChange={(e) => select(e.target.value)}
+                              >
+                                {repos.map((r) => (
+                                  <option key={r.repo} value={r.repo}>
+                                    {r.fullname}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="repo-field">
                               Branch
                               <input
                                 value={branch}
@@ -447,6 +662,7 @@ export default function Dashboard({
                               />
                             </label>
                             <button
+                              className="full-width"
                               disabled={busy}
                               onClick={() => action("link")}
                             >
@@ -454,48 +670,214 @@ export default function Dashboard({
                             </button>
                           </>
                         ) : (
-                          <p>No eligible personal repositories found.</p>
+                          <p>
+                            No eligible selected personal repositories found.
+                          </p>
                         ))}
                       {link && (
-                        <>
+                        <div className="linked-repo-box">
                           <p>
-                            {link.fullname} · {link.branch} ·{" "}
+                            <CheckCircle2 /> {link.fullname} · {link.branch} ·{" "}
                             {languages[link.lang]}
                           </p>
                           <button
                             className="quiet"
+                            disabled={busy}
                             onClick={() => action("unlink")}
                           >
-                            Unlink
+                            Unlink repository
                           </button>
-                          {link.lang !== lang && (
-                            <p>Relink before pushing a different language.</p>
+                        </div>
+                      )}
+                      {error && <p role="alert">{error}</p>}
+                    </article>
+                  )}
+                </aside>
+              </section>
+              <section className="legacy-columns">
+                <section className="columns">
+                  <div>
+                    <article>
+                      <small>Wallet / Contract v1</small>
+                      <h2>Requirements</h2>
+                      <p>{problem.spec}</p>
+                      <div className="spec">
+                        {("Each instance" + spec)
+                          .trim()
+                          .split("\n\n")
+                          .map((block, i) => (
+                            <div key={i}>
+                              {block
+                                .split(/\n(?=- |[1-5]\.)/)
+                                .map((line, j) => (
+                                  <p key={j}>
+                                    {line
+                                      .replace(/^- /, "")
+                                      .split(
+                                        /(\[W[1-6]\]|[A-Z_]{4,}|[a-z]+\([^)]*\))/,
+                                      )
+                                      .map((part, k) =>
+                                        k % 2 ? (
+                                          <code key={k}>{part}</code>
+                                        ) : (
+                                          part
+                                        ),
+                                      )}
+                                  </p>
+                                ))}
+                            </div>
+                          ))}
+                      </div>
+                    </article>
+                  </div>
+                  <aside>
+                    <article>
+                      <small>01 / Choose a language</small>
+                      <div className="chips">
+                        {(Object.keys(languages) as Lang[]).map((l) => (
+                          <button
+                            className={lang === l ? "" : "quiet"}
+                            aria-pressed={lang === l}
+                            key={l}
+                            onClick={() => setLang(l)}
+                          >
+                            {languages[l]}
+                          </button>
+                        ))}
+                      </div>
+                      <a className="btn" download href={"/api/starter/" + lang}>
+                        <Download /> Download {languages[lang]} starter
+                      </a>
+                      <p>
+                        Edit <code>{files[lang]}</code> in your IDE.
+                      </p>
+                    </article>
+                    <article className="panel">
+                      <small>
+                        02 / {demo ? "Try a demo push" : "Connect GitHub"}
+                      </small>
+                      {demo ? (
+                        <>
+                          <h3>No setup needed</h3>
+                          <p>
+                            Replay a previously verified {languages[lang]} run.
+                            Compare a correct wallet with one that debits too
+                            early. No repository is changed.
+                          </p>
+                          <button
+                            disabled={busy}
+                            onClick={() => action("replay", "reference")}
+                          >
+                            <GitBranch /> Demo push · Correct
+                          </button>
+                          <button
+                            className="quiet"
+                            disabled={busy}
+                            onClick={() => action("replay", "wrong")}
+                          >
+                            Demo push · Rollback bug
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <p>
+                            Install the GitHub App on your personal account and
+                            choose selected repositories only. Use a dedicated
+                            repository with an existing branch.
+                          </p>
+                          <a
+                            className="btn"
+                            href={
+                              "https://github.com/apps/" +
+                              slug +
+                              "/installations/new"
+                            }
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Install GitHub App ↗
+                          </a>
+                          <button
+                            disabled={busy}
+                            className="quiet"
+                            onClick={() => action("choices")}
+                          >
+                            Refresh repositories
+                          </button>
+                          {repos &&
+                            (repos.length ? (
+                              <>
+                                <select
+                                  aria-label="Repository"
+                                  onChange={(e) => select(e.target.value)}
+                                >
+                                  {repos.map((r) => (
+                                    <option key={r.repo} value={r.repo}>
+                                      {r.fullname}
+                                    </option>
+                                  ))}
+                                </select>
+                                <label>
+                                  Branch
+                                  <input
+                                    value={branch}
+                                    onChange={(e) => setBranch(e.target.value)}
+                                  />
+                                </label>
+                                <button
+                                  disabled={busy}
+                                  onClick={() => action("link")}
+                                >
+                                  Link {languages[lang]} · Replace prior link
+                                </button>
+                              </>
+                            ) : (
+                              <p>No eligible personal repositories found.</p>
+                            ))}
+                          {link && (
+                            <>
+                              <p>
+                                {link.fullname} · {link.branch} ·{" "}
+                                {languages[link.lang]}
+                              </p>
+                              <button
+                                className="quiet"
+                                onClick={() => action("unlink")}
+                              >
+                                Unlink
+                              </button>
+                              {link.lang !== lang && (
+                                <p>
+                                  Relink before pushing a different language.
+                                </p>
+                              )}
+                            </>
                           )}
                         </>
                       )}
-                    </>
-                  )}
-                  {error && <p role="alert">{error}</p>}
-                </article>
-                <article>
-                  <small>03 / Work locally</small>
-                  <p>
-                    Use a fresh personal GitHub repo with a README and an
-                    existing branch. Save the ZIP in Downloads. Replace
-                    placeholders and check staged files before pushing.
-                  </p>
-                  <details>
-                    <summary>Clone and push commands</summary>
-                    <pre>{commands}</pre>
-                  </details>
-                  <p>
-                    {demo
-                      ? "Only the demo buttons create activity here."
-                      : "Check History after a push. Only the linked branch is tracked."}
-                  </p>
-                </article>
-              </aside>
-            </section>
+                      {error && <p role="alert">{error}</p>}
+                    </article>
+                    <article>
+                      <small>03 / Work locally</small>
+                      <p>
+                        Use a fresh personal GitHub repo with a README and an
+                        existing branch. Save the ZIP in Downloads. Replace
+                        placeholders and check staged files before pushing.
+                      </p>
+                      <details>
+                        <summary>Clone and push commands</summary>
+                        <pre>{commands}</pre>
+                      </details>
+                      <p>
+                        {demo
+                          ? "Only the demo buttons create activity here."
+                          : "Check History after a push. Only the linked branch is tracked."}
+                      </p>
+                    </article>
+                  </aside>
+                </section>
+              </section>
+            </>
           )}
         </>
       )}
@@ -518,9 +900,7 @@ export default function Dashboard({
             )}
             <div>
               <h1>{name || login}</h1>
-              {!anonymousDemo && (
-                <p className="profile-meta">@{login}</p>
-              )}
+              {!anonymousDemo && <p className="profile-meta">@{login}</p>}
             </div>
           </div>
           <section className="grid">

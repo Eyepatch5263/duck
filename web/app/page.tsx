@@ -51,11 +51,11 @@ export default async function Landing() {
           <h1>
             Build real systems.
             <br />
-            <em>In your own IDE.</em>
+            <em>Right in your browser.</em>
           </h1>
           <p>
-            Practice machine coding interviews with detailed briefs, five
-            languages and tests that check how your code behaves.
+            Practice machine-coding interviews with detailed briefs and a
+            focused editor for Java, Go, C++, Python and C#.
           </p>
           <div className="actions">
             {enter}
@@ -114,14 +114,14 @@ export default async function Landing() {
             "Explore ten design briefs. Digital Wallet includes tested starters in all five languages.",
           ],
           [
-            "Work locally",
-            "Download a starter and open it in your editor. Keep the public interface and choose your own design.",
+            "Write in the browser",
+            "Edit and save a private draft in the language you choose. Download the starter any time to continue locally.",
           ],
           [
             "Check your work",
             demo
-              ? "Run public tests locally. In the demo, compare two recorded runs across 13 scenarios."
-              : "Connect a personal GitHub repository to record pushes. Live judging is currently blocked.",
+              ? "Compare fixed, pre-verified reports across 13 scenarios. The demo never executes editor code."
+              : "Secure judging is not enabled yet. Drafts are saved; GitHub push tracking remains read-only.",
           ],
         ].map(([t, p], i) => (
           <div className="step" key={t}>
