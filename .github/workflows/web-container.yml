@@ -36,11 +36,19 @@ jobs:
           tags: duck-web:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Start the built image
-        run: docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 duck-web:ci
+      - id: container
+        name: Start the built image
+        run: |
+          echo "image_size_bytes=$(docker image inspect --format='{{.Size}}' duck-web:ci)" >> "$GITHUB_OUTPUT"
+          echo "started_ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
+          docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 duck-web:ci
       - name: Check server and toolchains
+        env:
+          STARTED_MS: ${{ steps.container.outputs.started_ms }}
+          IMAGE_SIZE_BYTES: ${{ steps.container.outputs.image_size_bytes }}
         run: |
           set -eu
+          echo "container_image_uncompressed_bytes=$IMAGE_SIZE_BYTES"
           for attempt in $(seq 1 60); do
             if curl --fail --silent --show-error http://127.0.0.1:3000/ >/dev/null; then
               break
@@ -51,7 +59,10 @@ jobs:
             fi
             sleep 2
           done
+          ready_ms=$(date +%s%3N)
+          echo "container_start_to_first_http_response_ms=$((ready_ms - STARTED_MS))"
           docker exec duck-web-test sh -c 'java -version; javac -version; go version; gopls version; pyright --version; clangd --version; g++ --version; python3 --version; dotnet --version; test -x /opt/roslyn/roslyn-language-server; test -f /opt/jdtls/config_linux/config.ini'
+          docker exec --user node duck-web-test node tests/lsp-container-smoke.mjs
       - name: Stop the test container
         if: always()
         run: docker rm --force duck-web-test || true
