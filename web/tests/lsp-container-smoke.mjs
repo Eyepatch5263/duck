@@ -185,6 +185,7 @@ function checkLanguageServer(testCase, session) {
         return;
       }
       if (message.type === "duck-ready") {
+        console.log(`${testCase.lang} LSP process connected; sending initialize`);
         send({
           jsonrpc: "2.0",
           id: 1,
@@ -215,6 +216,7 @@ function checkLanguageServer(testCase, session) {
       }
       if (message.id === 1 && message.result && !initialized) {
         initialized = true;
+        console.log(`${testCase.lang} LSP initialized`);
         const initialDiagnostics = waitForDiagnostics(true, "initial error");
         send({ jsonrpc: "2.0", method: "initialized", params: {} });
         send({
@@ -273,6 +275,7 @@ function checkLanguageServer(testCase, session) {
           ? message.params.diagnostics
           : [];
         const hasErrors = lastDiagnostics.some((diagnostic) => diagnostic.severity === 1);
+        console.log(`${testCase.lang} diagnostics #${diagnosticsSequence}: ${lastDiagnostics.length} total, errors=${hasErrors}`);
         const ready = waiters.findIndex(
           (waiter) => waiter.afterSequence < diagnosticsSequence && waiter.hasErrors === hasErrors,
         );

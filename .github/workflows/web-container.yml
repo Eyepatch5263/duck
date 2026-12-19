@@ -41,7 +41,7 @@ jobs:
         run: |
           echo "image_size_bytes=$(docker image inspect --format='{{.Size}}' duck-web:ci)" >> "$GITHUB_OUTPUT"
           echo "started_ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-          docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 duck-web:ci
+          docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 --env LSP_CAPTURE_CHILD_STDERR=1 duck-web:ci
       - name: Check server and toolchains
         env:
           STARTED_MS: ${{ steps.container.outputs.started_ms }}
