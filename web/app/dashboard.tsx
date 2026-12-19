@@ -3,7 +3,8 @@ import { Brand } from "./brand";
 import SolutionEditor from "./solution-editor";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { SignOutButton } from "./auth-buttons";
-import { lintSource, type LintDiagnostic } from "../lib/lint";
+import { mergeDiagnostics, type LintDiagnostic } from "../lib/lsp-protocol";
+import type { LspStatus } from "./lsp-client";
 import {
   Boxes,
   ArrowRight,
@@ -117,15 +118,17 @@ export default function Dashboard({
   } | null>(null);
   const [updated, setUpdated] = useState("");
   const [checking, setChecking] = useState(false);
+  const [lspDiagnostics, setLspDiagnostics] = useState<LintDiagnostic[]>([]);
+  const [lspStatus, setLspStatus] = useState<LspStatus>("starting");
+  const [lspMessage, setLspMessage] = useState("");
   const [compilerDiagnostics, setCompilerDiagnostics] = useState<
     LintDiagnostic[] | null
   >(null);
   const [checkEngine, setCheckEngine] = useState("");
-  const staticDiagnostics = useMemo(
-    () => (draftState === "loading" ? [] : lintSource(lang, source)),
-    [lang, source, draftState],
+  const diagnostics = useMemo(
+    () => mergeDiagnostics(lspDiagnostics, compilerDiagnostics ?? []),
+    [lspDiagnostics, compilerDiagnostics],
   );
-  const diagnostics = compilerDiagnostics ?? staticDiagnostics;
   const lintErrors = diagnostics.filter((d) => d.severity === "error");
   const problem = catalog.find((p) => p.id === id);
   const run = runs.find((r) => r.id === id);
@@ -339,6 +342,14 @@ export default function Dashboard({
     "git commit -m 'Implement Digital Wallet'",
     "git push origin " + (link?.branch ?? "main"),
   ].join("\n");
+  function selectLanguage(nextLang: Lang) {
+    setLang(nextLang);
+    setLspDiagnostics([]);
+    setCompilerDiagnostics(null);
+    setCheckEngine("");
+    setLspStatus("starting");
+    setLspMessage("");
+  }
   return (
     <main data-ready={ready} className={"workspace " + view}>
       <header>
@@ -583,7 +594,7 @@ export default function Dashboard({
                         aria-selected={lang === l}
                         className={lang === l ? "selected" : ""}
                         key={l}
-                        onClick={() => setLang(l)}
+                        onClick={() => selectLanguage(l)}
                       >
                         {languages[l]}
                       </button>
@@ -600,10 +611,18 @@ export default function Dashboard({
                       onChange={(value) => {
                         setSource(value);
                         setDraftState("unsaved");
+                        setLspDiagnostics([]);
+                        setLspStatus("checking");
+                        setLspMessage("");
                         setCompilerDiagnostics(null);
                         setCheckEngine("");
                       }}
                       filename={files[lang]}
+                      onDiagnostics={setLspDiagnostics}
+                      onLspStatus={(status, message) => {
+                        setLspStatus(status);
+                        setLspMessage(message ?? "");
+                      }}
                     />
                   )}
                   {draftState !== "loading" && (
@@ -613,8 +632,12 @@ export default function Dashboard({
                           <CheckCircle2 />
                           <span>
                             {checkEngine
-                              ? `Compiled & checked (${checkEngine})`
-                              : "Syntax & contract checks passed"}
+                              ? `Compiler check completed (${checkEngine}); no compiler diagnostics.`
+                              : lspStatus === "ready"
+                                ? "No live diagnostics reported."
+                                : lspStatus === "unavailable"
+                                  ? "Live feedback unavailable. Use Check code for compiler diagnostics."
+                                  : "Waiting for live language-server diagnostics…"}
                           </span>
                         </div>
                       ) : (
@@ -636,6 +659,9 @@ export default function Dashboard({
                             </li>
                           )}
                         </ul>
+                      )}
+                      {lspStatus === "unavailable" && lspMessage && (
+                        <p className="lsp-message">{lspMessage}</p>
                       )}
                     </div>
                   )}
@@ -678,7 +704,7 @@ export default function Dashboard({
                         {demo
                           ? "GitHub publishing requires live mode."
                           : lintErrors.length > 0
-                            ? `Fix ${lintErrors.length} syntax/contract error(s) above before publishing.`
+                            ? `Fix ${lintErrors.length} reported compiler/language-server error(s) above before publishing.`
                             : `Commits ${files[lang]} to your connected GitHub account and triggers judging.`}
                       </p>
                       {published && (
@@ -880,7 +906,7 @@ export default function Dashboard({
                             className={lang === l ? "" : "quiet"}
                             aria-pressed={lang === l}
                             key={l}
-                            onClick={() => setLang(l)}
+                            onClick={() => selectLanguage(l)}
                           >
                             {languages[l]}
                           </button>
