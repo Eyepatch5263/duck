@@ -94,6 +94,18 @@ export default function Dashboard({
     "loading" | "saved" | "unsaved" | "error"
   >("loading");
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [published, setPublished] = useState<{
+    sha: string;
+    url: string;
+    branch?: string;
+  } | null>(null);
+  const [workflowRun, setWorkflowRun] = useState<{
+    status: string;
+    conclusion: string | null;
+    html_url: string | null;
+    name: string | null;
+  } | null>(null);
   const [updated, setUpdated] = useState("");
   const problem = catalog.find((p) => p.id === id);
   const run = runs.find((r) => r.id === id);
@@ -167,6 +179,67 @@ export default function Dashboard({
       setSaving(false);
     }
   }
+  async function publishDraft() {
+    setPublishing(true);
+    setError("");
+    setPublished(null);
+    setWorkflowRun(null);
+    try {
+      const response = await fetch("/api/publish", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ problem: "wallet", version: "1", lang, source }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Could not publish to GitHub.");
+      setDraftState("saved");
+      setPublished({ sha: result.sha, url: result.url, branch: result.branch });
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : "Could not publish to GitHub.",
+      );
+    } finally {
+      setPublishing(false);
+    }
+  }
+  useEffect(() => {
+    if (!published?.sha) return;
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    async function poll() {
+      if (!alive || !published?.sha) return;
+      try {
+        const res = await fetch(
+          `/api/publish?sha=${encodeURIComponent(published.sha)}`,
+          { cache: "no-store" },
+        );
+        if (res.ok && alive) {
+          const data = await res.json();
+          if (data.run) {
+            setWorkflowRun(data.run);
+            if (
+              data.run.status === "completed" ||
+              data.run.status === "permission_required"
+            )
+              return;
+          }
+        }
+      } catch {
+        // Ignore transient poll errors.
+      }
+      attempts += 1;
+      if (alive && attempts < 20) {
+        timer = setTimeout(poll, 3000);
+      }
+    }
+    poll();
+    return () => {
+      alive = false;
+      if (timer) clearTimeout(timer);
+    };
+  }, [published?.sha]);
   async function action(action: string, example?: string) {
     setBusy(true);
     setError("");
@@ -513,22 +586,66 @@ export default function Dashboard({
                   </div>
                   {error && <p role="alert">{error}</p>}
                   <div className="publish-box">
-                    <LockKeyhole />
+                    <GitBranch />
                     <div>
-                      <strong>Publish for judging</strong>
+                      <strong>Publish to GitHub</strong>
                       <p>
-                        GitHub Actions is configured for submissions pushed to
-                        the central repository. In-app publishing remains
-                        unavailable until repository write access and secure,
-                        isolated execution are configured.
+                        {demo
+                          ? "GitHub publishing requires live mode."
+                          : `Commits ${files[lang]} to your connected GitHub account and triggers judging.`}
                       </p>
+                      {published && (
+                        <p>
+                          Pushed{" "}
+                          {published.url ? (
+                            <a
+                              href={published.url}
+                              target="_blank"
+                              rel="noreferrer"
+                            >
+                              <code>{published.sha.slice(0, 9)}</code>
+                            </a>
+                          ) : (
+                            <code>{published.sha.slice(0, 9)}</code>
+                          )}
+                          {workflowRun && (
+                            <>
+                              {" · "}
+                              {workflowRun.status === "completed"
+                                ? workflowRun.conclusion === "success"
+                                  ? "Checks passed"
+                                  : `Checks ${workflowRun.conclusion ?? "failed"}`
+                                : workflowRun.status === "permission_required"
+                                  ? workflowRun.name
+                                  : workflowRun.status === "none"
+                                    ? "Waiting for workflow (ensure .github/workflows exists on this branch)…"
+                                    : `Workflow ${workflowRun.status.replace("_", " ")}…`}
+                              {workflowRun.html_url && (
+                                <>
+                                  {" "}
+                                  <a
+                                    href={workflowRun.html_url}
+                                    target="_blank"
+                                    rel="noreferrer"
+                                  >
+                                    View run
+                                  </a>
+                                </>
+                              )}
+                            </>
+                          )}
+                        </p>
+                      )}
                     </div>
                     <button
-                      className="quiet"
-                      disabled
-                      title="In-app publishing is not configured yet"
+                      type="button"
+                      className="btn"
+                      disabled={
+                        demo || publishing || draftState === "loading"
+                      }
+                      onClick={publishDraft}
                     >
-                      Publish <ArrowRight />
+                      {publishing ? "Publishing…" : "Publish"} <ArrowRight />
                     </button>
                   </div>
                 </div>
@@ -612,86 +729,6 @@ export default function Dashboard({
                       >
                         Demo push · Rollback bug
                       </button>
-                    </article>
-                  )}
-                  {!demo && (
-                    <article>
-                      <small>
-                        <GitBranch /> GITHUB STATUS
-                      </small>
-                      <p>
-                        Existing GitHub integration is read-only. It records
-                        branch pushes, but cannot publish this editor draft or
-                        trigger a judge.
-                      </p>
-                      <a
-                        className="text-link"
-                        href={`https://github.com/apps/${slug}/installations/new`}
-                        target="_blank"
-                        rel="noreferrer"
-                      >
-                        Install GitHub App <ExternalLink />
-                      </a>
-                      <button
-                        className="quiet full-width"
-                        disabled={busy}
-                        onClick={() => action("choices")}
-                      >
-                        Refresh repositories
-                      </button>
-                      {repos &&
-                        (repos.length ? (
-                          <>
-                            <label className="repo-field">
-                              Repository
-                              <select
-                                aria-label="Repository"
-                                value={selected}
-                                onChange={(e) => select(e.target.value)}
-                              >
-                                {repos.map((r) => (
-                                  <option key={r.repo} value={r.repo}>
-                                    {r.fullname}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label className="repo-field">
-                              Branch
-                              <input
-                                value={branch}
-                                onChange={(e) => setBranch(e.target.value)}
-                              />
-                            </label>
-                            <button
-                              className="full-width"
-                              disabled={busy}
-                              onClick={() => action("link")}
-                            >
-                              Link {languages[lang]} · Replace prior link
-                            </button>
-                          </>
-                        ) : (
-                          <p>
-                            No eligible selected personal repositories found.
-                          </p>
-                        ))}
-                      {link && (
-                        <div className="linked-repo-box">
-                          <p>
-                            <CheckCircle2 /> {link.fullname} · {link.branch} ·{" "}
-                            {languages[link.lang]}
-                          </p>
-                          <button
-                            className="quiet"
-                            disabled={busy}
-                            onClick={() => action("unlink")}
-                          >
-                            Unlink repository
-                          </button>
-                        </div>
-                      )}
-                      {error && <p role="alert">{error}</p>}
                     </article>
                   )}
                 </aside>

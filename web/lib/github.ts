@@ -1,7 +1,7 @@
 import { createAppAuth } from "@octokit/auth-app";
 import { verify } from "@octokit/webhooks-methods";
 import type { Store } from "./db";
-import type { Repo, Lang } from "./data";
+import { files, languages, type Repo, type Lang } from "./data";
 export type Identity = { user: string; github: string; login: string };
 export function allowed(account: Identity, installation: any, repos: any[]) {
   if (
@@ -56,7 +56,7 @@ export async function choices(account: Identity) {
   if (
     !install ||
     String(install.account?.id) !== account.github ||
-    install.repository_selection !== "selected" ||
+    !["selected", "all"].includes(install.repository_selection) ||
     install.suspended_at
   )
     return [];
@@ -68,7 +68,11 @@ export async function choices(account: Identity) {
     })
   ).token;
   const result = await get("/installation/repositories?per_page=100", token);
-  return allowed(account, install, result.repositories);
+  return allowed(
+    account,
+    { ...install, repository_selection: "selected" },
+    result.repositories,
+  );
 }
 export async function bind(
   db: Store,
@@ -132,4 +136,274 @@ export async function webhook(
   );
   if (!r || !(await confirm(r))) return 204;
   return (await db.push(r, p.after, delivery)) ? 202 : 204;
+}
+
+export async function publishToGitHub(
+  account: Identity,
+  link: Repo,
+  lang: Lang,
+  source: string,
+) {
+  if (link.github !== account.github) {
+    throw new Error("Repository link does not match your GitHub account.");
+  }
+  const available = await choices(account);
+  if (
+    !available.some(
+      (r) => r.repo === link.repo && r.installation === link.installation,
+    )
+  ) {
+    throw new Error("Repository is no longer accessible to the GitHub App.");
+  }
+
+  const auth = createAppAuth({
+    appId: process.env.GITHUB_APP_ID!,
+    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+  });
+  const { token } = await auth({
+    type: "installation",
+    installationId: Number(link.installation),
+    permissions: { contents: "write", metadata: "read" },
+  });
+
+  const filePath = files[lang];
+  const baseUrl = `https://api.github.com/repos/${link.fullname}/contents/${filePath}`;
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+  };
+
+  let existingSha: string | undefined;
+  const checkRes = await fetch(
+    `${baseUrl}?ref=${encodeURIComponent(link.branch)}`,
+    {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (checkRes.ok) {
+    const existing = (await checkRes.json()) as { sha?: string };
+    existingSha = existing.sha;
+  } else if (checkRes.status !== 404) {
+    throw new Error("Could not read target branch on GitHub.");
+  }
+
+  const putRes = await fetch(baseUrl, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: `Submit Digital Wallet (${languages[lang]})`,
+      content: Buffer.from(source, "utf8").toString("base64"),
+      branch: link.branch,
+      ...(existingSha ? { sha: existingSha } : {}),
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!putRes.ok) {
+    const err = (await putRes.json().catch(() => ({}))) as {
+      message?: string;
+    };
+    if (putRes.status === 403) {
+      throw new Error(
+        "GitHub App lacks Contents write permission. Enable 'Contents: Read and write' in your GitHub App permissions and accept the updated permissions.",
+      );
+    }
+    throw new Error(err.message || `GitHub commit failed (${putRes.status}).`);
+  }
+  const result = (await putRes.json()) as {
+    commit?: { sha?: string; html_url?: string };
+  };
+  return {
+    sha: result.commit?.sha ?? "",
+    url: result.commit?.html_url ?? "",
+  };
+}
+
+const submissionBranches: Record<Lang, string> = {
+  java: "submissons/java",
+  cpp: "submissons/c++",
+  csharp: "submissons/c#",
+  python: "submissons/python",
+  go: "submissons/go",
+};
+
+export async function publishToCentralRepo(
+  account: Identity,
+  lang: Lang,
+  source: string,
+  repoFullName = process.env.GITHUB_SUBMISSIONS_REPO,
+) {
+  if (!repoFullName || !/^[\w-]+\/[\w.-]+$/.test(repoFullName)) {
+    throw new Error("Central submissions repository is not configured.");
+  }
+  const auth = createAppAuth({
+    appId: process.env.GITHUB_APP_ID!,
+    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+  });
+  const appAuth = await auth({ type: "app" });
+  const installRes = await fetch(
+    `https://api.github.com/repos/${repoFullName}/installation`,
+    {
+      headers: {
+        Authorization: `Bearer ${appAuth.token}`,
+        Accept: "application/vnd.github+json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!installRes.ok) {
+    throw new Error(
+      `GitHub App is not installed on ${repoFullName}. Install it on that repository first.`,
+    );
+  }
+  const install = (await installRes.json()) as { id: number };
+  const { token } = await auth({
+    type: "installation",
+    installationId: install.id,
+    permissions: { contents: "write", metadata: "read" },
+  });
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+  };
+
+  const branch = submissionBranches[lang];
+  const filePath = `submissions/${account.login}/digital-wallet/v1/${files[lang]}`;
+  const baseUrl = `https://api.github.com/repos/${repoFullName}/contents/${filePath}`;
+
+  let existingSha: string | undefined;
+  const checkRes = await fetch(
+    `${baseUrl}?ref=${encodeURIComponent(branch)}`,
+    {
+      headers,
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (checkRes.ok) {
+    const existing = (await checkRes.json()) as { sha?: string };
+    existingSha = existing.sha;
+  } else if (checkRes.status !== 404) {
+    throw new Error(`Could not read branch ${branch} on GitHub.`);
+  }
+
+  const putRes = await fetch(baseUrl, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message: `Submit Digital Wallet (${languages[lang]}) by @${account.login}`,
+      content: Buffer.from(source, "utf8").toString("base64"),
+      branch,
+      ...(existingSha ? { sha: existingSha } : {}),
+    }),
+    cache: "no-store",
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!putRes.ok) {
+    const err = (await putRes.json().catch(() => ({}))) as {
+      message?: string;
+    };
+    if (putRes.status === 403) {
+      throw new Error(
+        "GitHub App lacks Contents write permission. Enable 'Contents: Read and write' in your GitHub App permissions and accept the updated permissions.",
+      );
+    }
+    throw new Error(err.message || `GitHub commit failed (${putRes.status}).`);
+  }
+  const result = (await putRes.json()) as {
+    commit?: { sha?: string; html_url?: string };
+  };
+  return {
+    sha: result.commit?.sha ?? "",
+    url: result.commit?.html_url ?? "",
+    branch,
+  };
+}
+
+export async function getWorkflowRunStatus(
+  sha: string,
+  repoFullName = process.env.GITHUB_SUBMISSIONS_REPO,
+) {
+  if (!repoFullName || !/^[0-9a-f]{40}$/i.test(sha)) {
+    return null;
+  }
+  const auth = createAppAuth({
+    appId: process.env.GITHUB_APP_ID!,
+    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+  });
+  const appAuth = await auth({ type: "app" });
+  const installRes = await fetch(
+    `https://api.github.com/repos/${repoFullName}/installation`,
+    {
+      headers: {
+        Authorization: `Bearer ${appAuth.token}`,
+        Accept: "application/vnd.github+json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!installRes.ok) return null;
+  const install = (await installRes.json()) as { id: number };
+  let token: string;
+  try {
+    token = (
+      await auth({
+        type: "installation",
+        installationId: install.id,
+        permissions: { actions: "read", metadata: "read" },
+      })
+    ).token;
+  } catch {
+    return {
+      status: "permission_required",
+      conclusion: null,
+      html_url: null,
+      name: "Enable Actions: Read-only on the GitHub App to view workflow results",
+    };
+  }
+  const runsRes = await fetch(
+    `https://api.github.com/repos/${repoFullName}/actions/runs?head_sha=${encodeURIComponent(sha)}&per_page=5`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(10000),
+    },
+  );
+  if (!runsRes.ok) {
+    if (runsRes.status === 403) {
+      return {
+        status: "permission_required",
+        conclusion: null,
+        html_url: null,
+        name: "Enable Actions: Read-only on the GitHub App to view workflow results",
+      };
+    }
+    return null;
+  }
+  const data = (await runsRes.json()) as {
+    workflow_runs?: {
+      status: string;
+      conclusion: string | null;
+      html_url: string;
+      name: string;
+    }[];
+  };
+  const latest = data.workflow_runs?.[0];
+  if (!latest) {
+    return { status: "none", conclusion: null, html_url: null, name: null };
+  }
+  return {
+    status: latest.status,
+    conclusion: latest.conclusion,
+    html_url: latest.html_url,
+    name: latest.name,
+  };
 }
