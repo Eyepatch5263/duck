@@ -1,7 +1,7 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
 import { unzipSync } from "fflate";
-const base = "http://127.0.0.1:3000";
+const base = process.env.BASE_URL || "http://127.0.0.1:3000";
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || "/usr/bin/chromium",
   headless: true,

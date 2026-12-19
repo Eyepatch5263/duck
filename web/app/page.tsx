@@ -1,15 +1,15 @@
-import Ridge from "./ridge";
 import { Brand } from "./brand";
 import { currentAuthSession } from "../lib/session";
 import { GitHubSignInButton } from "./auth-buttons";
 import {
+  ArrowRight,
   ArrowUpRight,
-  Coffee,
   Braces,
+  Check,
+  Coffee,
   Hash,
   Terminal,
   Wind,
-  ArrowRight,
 } from "lucide-react";
 import { anonymousDemo } from "../lib/auth-config";
 import { demo } from "../lib/db";
@@ -32,7 +32,7 @@ export default async function Landing() {
       <header>
         <Brand />
         <nav>
-          <a href="#library">Problems</a>
+          <a href="#library">The problem</a>
           <a href="#guide">How it works</a>
         </nav>
         {anonymousDemo ? (
@@ -45,54 +45,74 @@ export default async function Landing() {
       </header>
       <section className="hero">
         <div className="intro">
-          <small>
-            <i /> Machine coding practice
-          </small>
+          <small><i /> MACHINE-CODING PRACTICE</small>
           <h1>
-            Build real systems.
+            Build it.
             <br />
-            <em>Right in your browser.</em>
+            <em>Make it hold up.</em>
           </h1>
           <p>
-            Practice machine-coding interviews with detailed briefs and a
-            focused editor for Java, Go, C++, Python and C#.
+            Work through realistic system briefs in a focused browser editor.
+            Start with a digital wallet and make every transfer safe.
           </p>
           <div className="actions">
             {enter}
-            <a href="#guide">
-              How it works <span>↓</span>
-            </a>
+            <a href="#guide">See how it works <span>↓</span></a>
           </div>
         </div>
-        <Ridge />
+        <div className="hero-preview" aria-label="Preview of a code editor and test report">
+          <div className="preview-topbar">
+            <span className="preview-dots"><i /><i /><i /></span>
+            <span>Digital Wallet / Solution.java</span>
+            <span>v1</span>
+          </div>
+          <div className="preview-content">
+            <div className="preview-code" aria-hidden="true">
+              <div><span className="muted">01</span> <span className="keyword">public</span> TransferResult transfer(</div>
+              <div><span className="muted">02</span>   Account from, Account to,</div>
+              <div><span className="muted">03</span>   <span className="number">long</span> amount) {'{'}</div>
+              <div><span className="muted">04</span>   <span className="keyword">if</span> (amount &lt;= <span className="number">0</span>) {'{'}</div>
+              <div><span className="muted">05</span>     <span className="keyword">return</span> INVALID_AMOUNT;</div>
+              <div><span className="muted">06</span>   {'}'}</div>
+              <div><span className="muted">07</span>   <span className="keyword">if</span> (to.wouldOverflow(amount)) {'{'}</div>
+              <div><span className="muted">08</span>     <span className="keyword">return</span> OVERFLOW;</div>
+              <div><span className="muted">09</span>   {'}'}</div>
+              <div><span className="muted">10</span>   <span className="muted">// validate before mutation</span></div>
+              <div><span className="muted">11</span>   from.debit(amount);</div>
+              <div><span className="muted">12</span>   to.credit(amount);</div>
+            </div>
+            <div className="preview-side">
+              <small>SCENARIOS</small>
+              <div className="preview-check"><i /><span>Insufficient funds</span></div>
+              <div className="preview-check"><i /><span>Transfer history</span></div>
+              <div className="preview-check warn"><i /><span>Overflow rollback</span></div>
+              <div className="preview-check"><i /><span>Concurrent access</span></div>
+            </div>
+          </div>
+          <div className="preview-foot"><span>Private draft · autosaved on demand</span><strong><Check /> 13 scenarios</strong></div>
+        </div>
       </section>
-      <div className="langs">
-        {["Java", "C++", "C#", "Python", "Go"].map((x, i) => (
-          <span key={x}>
-            <b>
-              {
-                [
-                  <Coffee key="j" />,
-                  <Braces key="c" />,
-                  <Hash key="s" />,
-                  <Terminal key="p" />,
-                  <Wind key="g" />,
-                ][i]
-              }
-            </b>
-            {x}
-          </span>
+      <div className="langs" aria-label="Supported languages">
+        {[
+          ["Java", <Coffee key="java" />],
+          ["C++", <Braces key="cpp" />],
+          ["C#", <Hash key="csharp" />],
+          ["Python", <Terminal key="python" />],
+          ["Go", <Wind key="go" />],
+        ].map(([language, icon]) => (
+          <span key={String(language)}><b>{icon}</b>{language}</span>
         ))}
       </div>
       <section className="lower" id="library">
-        <small>01 / Problem library</small>
-        <h2>Start with a wallet.</h2>
+        <small>01 / FIRST CHALLENGE</small>
+        <h2>One wallet. A lot of edge cases.</h2>
         <div className="sample">
           <div>
             <h3>Digital Wallet</h3>
             <p>
               Move funds between accounts. If a transfer overflows, can you
-              preserve both balances and histories?
+              preserve both balances and histories? Start with a detailed brief,
+              then work in the language you know best.
             </p>
             {enter}
           </div>
@@ -100,34 +120,22 @@ export default async function Landing() {
             <code>transfer(A, B, 2)</code>
             <br />A holds 2　·　B holds MAX − 1<hr />
             <strong>↳ OVERFLOW</strong>
-            <br />
-            Both accounts stay unchanged.
+            <br />Both accounts stay unchanged.
           </div>
         </div>
       </section>
       <section className="lower" id="guide">
-        <small>02 / How it works</small>
-        <h2>From brief to behavior.</h2>
+        <small>02 / YOUR WORKFLOW</small>
+        <h2>From brief to better behavior.</h2>
         {[
-          [
-            "Pick a problem",
-            "Explore ten design briefs. Digital Wallet includes tested starters in all five languages.",
-          ],
-          [
-            "Write in the browser",
-            "Edit and save a private draft in the language you choose. Download the starter any time to continue locally.",
-          ],
-          [
-            "Check your work",
-            demo
-              ? "Compare fixed, pre-verified reports across 13 scenarios. The demo never executes editor code."
-              : "Secure judging is not enabled yet. Drafts are saved; GitHub push tracking remains read-only.",
-          ],
-        ].map(([t, p], i) => (
-          <div className="step" key={t}>
+          ["Choose a brief", "Explore ten machine-coding prompts. Digital Wallet is the first complete challenge, with starters in five languages."],
+          ["Work in the browser", "Edit in a syntax-highlighted workspace and keep a private draft for each language."],
+          ["Review the result", demo ? "Explore fixed, pre-verified reports across 13 scenarios. Demo reports do not execute editor code." : "Your draft is saved. Secure judging and GitHub Actions publishing are not enabled yet."],
+        ].map(([title, description], i) => (
+          <div className="step" key={title}>
             <small>0{i + 1}</small>
-            <h3>{t}</h3>
-            <p>{p}</p>
+            <h3>{title}</h3>
+            <p>{description}</p>
           </div>
         ))}
       </section>
