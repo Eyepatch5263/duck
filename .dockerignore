@@ -1,0 +1,11 @@
+.git
+.github
+**/node_modules
+**/.next
+**/out
+**/coverage
+**/.env*
+**/*.sqlite
+**/*.sqlite-shm
+**/*.sqlite-wal
+**/npm-debug.log

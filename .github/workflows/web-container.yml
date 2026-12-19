@@ -1,0 +1,57 @@
+name: Web container
+
+on:
+  push:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'web/**'
+      - 'public/**'
+      - '.github/workflows/web-container.yml'
+  pull_request:
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'web/**'
+      - 'public/**'
+      - '.github/workflows/web-container.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          load: true
+          tags: duck-web:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Start the built image
+        run: docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 duck-web:ci
+      - name: Check server and toolchains
+        run: |
+          set -eu
+          for attempt in $(seq 1 60); do
+            if curl --fail --silent --show-error http://127.0.0.1:3000/ >/dev/null; then
+              break
+            fi
+            if [ "$attempt" -eq 60 ]; then
+              docker logs duck-web-test
+              exit 1
+            fi
+            sleep 2
+          done
+          docker exec duck-web-test sh -c 'java -version; javac -version; go version; gopls version; pyright --version; clangd --version; g++ --version; python3 --version; dotnet --version; test -x /opt/roslyn/roslyn-language-server; test -f /opt/jdtls/config_linux/config.ini'
+      - name: Stop the test container
+        if: always()
+        run: docker rm --force duck-web-test || true

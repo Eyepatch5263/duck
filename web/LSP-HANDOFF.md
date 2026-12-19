@@ -11,20 +11,25 @@ Checkpoint pushed to `origin/main` at `0fb0107` (`Add Monaco editor and LSP diag
 - Left `/api/publish` and deterministic judging unchanged. Advisory analysis is not a correctness verdict.
 - Added `LSP-DESIGN.md` with latency expectations, runtime prerequisites, security boundaries, and upstream references.
 
-## Validation completed
+## Follow-up implementation
+
+- Added a repository-root production Dockerfile with a digest-pinned Node 24 base, checksum-verified JDT-LS, Temurin JDK, Go and .NET SDK archives, and pinned gopls, Pyright and Roslyn versions. It includes clangd and compiler/syntax-check tools, runs the npm tests/type check/build, and starts the custom persistent Node/WebSocket server as the non-root `node` user.
+- Added a GitHub Actions workflow to build the `linux/amd64` image for relevant pushes and pull requests without publishing it.
+- Updated `web/README.md` with Monaco/advisory explanations, container setup, deployment requirements and security cautions.
+- Added an exact DOMPurify 3.5.0 npm override for Monaco's vulnerable transitive dependency; the audit now reports no advisories.
+
+## Validation completed in this follow-up
 
 - `npm test`: passed (8 tests, including LSP normalization and temporary-workspace lifecycle).
 - `npm run check`: passed.
-- `git diff --check`: passed before the checkpoint commit.
-- No Docker executable is installed in this environment. No image build, language-server startup, or browser-level Monaco/LSP test has run.
-- Sandbox runtime was Node 22.23.4; repository setup documents Node 24. The npm install/audit output reports 2 vulnerabilities (1 moderate, 1 high); inspect with `npm audit`.
+- `npm run build`: passed on sandbox Node 22.23.4. The supported production runtime remains Node 24 as documented.
+- `npm audit`: zero reported vulnerabilities after the DOMPurify override.
+- Docker is not installed in this environment. The GitHub Actions image build has not yet run; there has also been no Node 24 runtime check, language-server startup/browser Monaco-LSP test, or measurement on a Docker host.
 
 ## Remaining work
 
-1. Add the production Dockerfile/image packaging for Node 24, JDK 25 + JDT-LS, a supported Go toolchain + gopls, Pyright, .NET 10 + Roslyn language server, clangd, and the compilers used by `/api/check`. Docker is absent here, so validate the image in CI or on a Docker host.
-2. Update `README.md` for Monaco, live diagnostics, custom `npm run dev`/`npm start`, Docker setup, deployment prerequisites, and the boundary between advisory analysis and judging/publishing.
-3. Run `npm run build`; run the app in a supported Node 24 environment and verify session create/connect/edit/close, all five server diagnostics, compiler checks, and the existing publish flow.
-4. Confirm actual Docker image size and cold startup, readiness-to-first-diagnostic, and warm incremental latency. Upstream documentation reviewed so far contains no comparable numeric latency benchmarks. Do not imply Docker is launched per keystroke; the intended design keeps each session's server process warm.
-5. Review `npm audit`, address package findings intentionally, and test process/memory limits before public deployment. Roslyn was reviewed as a prerelease; its upstream documentation warns about loading projects/files that can execute. Do not load user-controlled project files or treat this application container as a general-purpose code-execution sandbox.
+1. Inspect the new GitHub Actions Docker build result and correct any build/runtime packaging errors it reveals.
+2. On a Docker host, run the image and verify session create/connect/edit/close, diagnostics from all five language servers, compiler checks, and the existing publish flow. Confirm the image size, cold startup, readiness-to-first-diagnostic, warm incremental latency, and process/memory limits. Do not imply Docker is launched per keystroke; the intended design keeps each session's server process warm.
+3. Before public deployment, complete security and resource-limit review. Roslyn is a prerelease and upstream warns that loading project files may execute code. Do not load user-controlled project files or treat this application container as a general-purpose code-execution sandbox.
 
 The target production host has not been confirmed. Deployment should use a persistent Node server (or equivalent WebSocket-capable host), a trusted HTTPS origin, and explicit resource limits. A serverless-only Next.js host may not support this child-process/WebSocket design.
