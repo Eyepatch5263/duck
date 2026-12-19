@@ -300,8 +300,14 @@ function checkLanguageServer(testCase, session) {
       }
     });
     socket.on("error", (error) => fail(new Error(`${testCase.lang} WebSocket failed: ${error.message}`)));
-    socket.on("close", () => {
-      if (!done) fail(new Error(`${testCase.lang} WebSocket closed before diagnostics completed`));
+    socket.on("close", (code, reason) => {
+      if (!done) {
+        fail(
+          new Error(
+            `${testCase.lang} WebSocket closed before diagnostics completed: code=${code}, reason=${reason.toString() || "none"}`,
+          ),
+        );
+      }
     });
   });
 }

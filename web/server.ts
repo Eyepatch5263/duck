@@ -121,7 +121,8 @@ function startLanguageProcess(websocket: WebSocket, id: string, token: string) {
   child.stderr?.on("data", () => {
     // Drain server logs without forwarding user source or protocol data into app logs.
   });
-  child.on("error", () => {
+  child.on("error", (error: NodeJS.ErrnoException) => {
+    console.error(`LSP child spawn failed for ${session.lang}: ${error.code ?? "unknown"}`);
     if (websocket.readyState === WebSocket.OPEN) {
       websocket.send(JSON.stringify({ type: "duck-error", message: "The language server process could not be started." }));
       websocket.close(1011, "Language server start failed");
@@ -129,7 +130,8 @@ function startLanguageProcess(websocket: WebSocket, id: string, token: string) {
     cleanup();
     disconnectLspSession(id);
   });
-  child.on("exit", () => {
+  child.on("exit", (code, signal) => {
+    console.info(`LSP child exited for ${session.lang}: code=${code ?? "none"} signal=${signal ?? "none"}`);
     cleanup();
     disconnectLspSession(id);
     if (websocket.readyState === WebSocket.OPEN) websocket.close(1011, "Language server exited");
