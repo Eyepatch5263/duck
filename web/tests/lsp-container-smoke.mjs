@@ -183,6 +183,9 @@ function checkLanguageServer(testCase, session) {
         return;
       }
 
+      if (typeof message.method === "string" || message.id === 1) {
+        console.log(`${testCase.lang} LSP message: ${message.method ?? "response"} id=${message.id ?? "none"}`);
+      }
       if (message.type === "duck-error") {
         fail(new Error(`${testCase.lang} language server refused the session: ${message.message}`));
         return;
