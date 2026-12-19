@@ -61,7 +61,7 @@ jobs:
           done
           ready_ms=$(date +%s%3N)
           echo "container_start_to_first_http_response_ms=$((ready_ms - STARTED_MS))"
-          docker exec duck-web-test sh -c 'java -version; javac -version; go version; gopls version; pyright --version; clangd --version; g++ --version; python3 --version; dotnet --version; test -x /opt/roslyn/roslyn-language-server; test -f /opt/jdtls/config_linux/config.ini'
+          docker exec --user node duck-web-test sh -c 'java -version; javac -version; go version; gopls version; pyright --version; clangd --version; g++ --version; python3 --version; dotnet --version; test -x /opt/roslyn/roslyn-language-server; test -f /opt/jdtls/config_linux/config.ini'
           if ! docker exec --user node duck-web-test node tests/lsp-container-smoke.mjs; then
             docker logs duck-web-test
             exit 1

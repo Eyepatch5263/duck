@@ -57,6 +57,8 @@ RUN set -eux; \
     tar -xzf /tmp/dotnet-sdk.tar.gz -C "${DOTNET_ROOT}"; \
     rm /tmp/dotnet-sdk.tar.gz; \
     dotnet tool install --tool-path /opt/roslyn roslyn-language-server --version "${ROSLYN_VERSION}"; \
+    chmod -R a+rX /opt/roslyn; \
+    chmod a+rx /opt/roslyn/roslyn-language-server; \
     dotnet --version
 
 RUN set -eux; \
