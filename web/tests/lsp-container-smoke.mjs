@@ -186,6 +186,13 @@ function checkLanguageServer(testCase, session) {
       if (typeof message.method === "string" || message.id === 1) {
         console.log(`${testCase.lang} LSP message: ${message.method ?? "response"} id=${message.id ?? "none"}`);
       }
+      if (message.method === "window/logMessage" && typeof message.params?.message === "string") {
+        console.log(`${testCase.lang} LSP log: ${message.params.message.slice(0, 400)}`);
+      }
+      if (message.id === 1 && message.error) {
+        fail(new Error(`${testCase.lang} initialize rejected: ${JSON.stringify(message.error).slice(0, 1000)}`));
+        return;
+      }
       if (message.type === "duck-error") {
         fail(new Error(`${testCase.lang} language server refused the session: ${message.message}`));
         return;
