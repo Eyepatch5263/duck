@@ -1,0 +1,317 @@
+{
+  "java": {
+    "reference": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [],
+      "language": "java",
+      "verdict": "ACCEPTED",
+      "total": 13,
+      "passed": 13,
+      "failed": 0
+    },
+    "wrong": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [
+        "seed17",
+        "seed241",
+        "seed83",
+        "transferOverflow"
+      ],
+      "language": "java",
+      "verdict": "WRONG_ANSWER",
+      "total": 13,
+      "passed": 9,
+      "failed": 4
+    }
+  },
+  "cpp": {
+    "reference": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [],
+      "language": "cpp",
+      "verdict": "ACCEPTED",
+      "total": 13,
+      "passed": 13,
+      "failed": 0
+    },
+    "wrong": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [
+        "seed17",
+        "seed241",
+        "seed83",
+        "transferOverflow"
+      ],
+      "language": "cpp",
+      "verdict": "WRONG_ANSWER",
+      "total": 13,
+      "passed": 9,
+      "failed": 4
+    }
+  },
+  "go": {
+    "reference": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [],
+      "language": "go",
+      "verdict": "ACCEPTED",
+      "total": 13,
+      "passed": 13,
+      "failed": 0
+    },
+    "wrong": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [
+        "seed17",
+        "seed241",
+        "seed83",
+        "transferOverflow"
+      ],
+      "language": "go",
+      "verdict": "WRONG_ANSWER",
+      "total": 13,
+      "passed": 9,
+      "failed": 4
+    }
+  },
+  "python": {
+    "reference": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [],
+      "language": "python",
+      "verdict": "ACCEPTED",
+      "total": 13,
+      "passed": 13,
+      "failed": 0
+    },
+    "wrong": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [
+        "seed17",
+        "seed241",
+        "seed83",
+        "transferOverflow"
+      ],
+      "language": "python",
+      "verdict": "WRONG_ANSWER",
+      "total": 13,
+      "passed": 9,
+      "failed": 4
+    }
+  },
+  "csharp": {
+    "reference": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [],
+      "language": "csharp",
+      "verdict": "ACCEPTED",
+      "total": 13,
+      "passed": 13,
+      "failed": 0
+    },
+    "wrong": {
+      "schemaVersion": 1,
+      "problem": "digital-wallet",
+      "problemVersion": 1,
+      "runnerVersion": "1.2.0",
+      "suiteVersion": "1.1.0",
+      "scenarioIds": [
+        "creation",
+        "withdrawal",
+        "transfer",
+        "unknown",
+        "invalid",
+        "self",
+        "overdraft",
+        "depositOverflow",
+        "transferOverflow",
+        "precedence",
+        "seed17",
+        "seed83",
+        "seed241"
+      ],
+      "failedIds": [
+        "seed17",
+        "seed241",
+        "seed83",
+        "transferOverflow"
+      ],
+      "language": "csharp",
+      "verdict": "WRONG_ANSWER",
+      "total": 13,
+      "passed": 9,
+      "failed": 4
+    }
+  }
+}

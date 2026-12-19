@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(dirname "$0")/web"
+export BUILDROUND_MODE=demo NEXT_TELEMETRY_DISABLED=1
+npm ci --no-audit --no-fund
+exec npm run dev

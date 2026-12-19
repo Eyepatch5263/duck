@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Trusted local examples only. Never run submissions here."""
+import json
+import re
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+EXITS = {"ACCEPTED": 0, "WRONG_ANSWER": 1, "COMPILE_ERROR": 2, "JUDGE_ERROR": 3, "TIMEOUT": 4, "RESOURCE_LIMIT": 5}
+
+
+class ResourceLimit(Exception):
+    pass
+
+
+def process(*args, **kwargs):
+    result = subprocess.run(*args, **kwargs)
+    if result.returncode in (-signal.SIGXCPU, -signal.SIGXFSZ):
+        raise ResourceLimit
+    return result
+
+
+def run(work, *cmd):
+    return process(cmd, cwd=work, stdout=sys.stderr, timeout=240).returncode
+
+
+def evaluate(name, work):
+    for path in ("pom.xml", "public/wallet/v1/java/Wallet.java",
+                 "src/test/java/WalletTest.java", "evaluator/v1.cases"):
+        (work / path).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / path, work / path)
+    shutil.copyfile(ROOT / "evaluator" / name / "Solution.java", work / "Solution.java")
+    compiler = ("java", "com.sun.tools.javac.Main", "-proc:none", "-d", "classes")
+    if run(work, *compiler, "public/wallet/v1/java/Wallet.java"):
+        raise RuntimeError("Interface compilation failed")
+    code = run(work, *compiler, "-cp", "classes", "Solution.java")
+    if code == 1:
+        return "COMPILE_ERROR", 0, 0
+    if code:
+        raise RuntimeError("Compiler unavailable")
+    code = run(work, "mvn", "-B", "-q", "-Dfixture=" + str(work / "classes"),
+               "-Dmaven.test.failure.ignore=true", "test")
+    if code:
+        raise RuntimeError("Maven failed")
+    report = ET.parse(work / "target/surefire-reports/TEST-WalletTest.xml")
+    tests = report.findall("testcase")
+    expected = sum(line.startswith("[") for line in (work / "evaluator/v1.cases").read_text().splitlines())
+    if not tests or len(tests) != expected or report.findall(".//error") or report.findall(".//skipped"):
+        raise RuntimeError("Incomplete test run")
+    failed = len(report.findall(".//failure"))
+    if failed:
+        failures.extend(x.strip("[]") for x in (work / "failed.txt").read_text().splitlines())
+    return ("WRONG_ANSWER" if failed else "ACCEPTED"), len(tests), failed
+
+
+LANGUAGES = {
+    "java": None,
+    "python": ("solution.py", "test_wallet.py", ["wallet.py"]),
+    "cpp": ("solution.hpp", "tests.cpp", ["wallet.hpp", "CMakeLists.txt"]),
+    "csharp": ("Solution.cs", "Tests.cs", ["Wallet.cs", "Wallet.csproj"]),
+    "go": ("solution.go", "wallet_test.go", ["wallet.go", "go.mod"]),
+}
+
+
+def expand_cases(work):
+    """Add explicit state probes around rejected operations for native adapters."""
+    folder = work / "cases"
+    folder.mkdir()
+    cases = {}
+    for line in (ROOT / "evaluator/v1.cases").read_text().splitlines():
+        if line.startswith("["):
+            key = line[1:-1]
+            if not key.isalnum() or key in cases:
+                raise ValueError(line)
+            steps = cases[key] = []
+            ledger = {}
+            continue
+        op, user, *args, expected = line.split()
+        if op not in ("create", "deposit", "withdraw", "transfer", "balance", "history"):
+            raise ValueError(line)
+        if expected == "OK":
+            if op == "create":
+                ledger[user] = []
+            else:
+                n = int(args[-1])
+                ledger[user].append(n if op == "deposit" else -n)
+                if op == "transfer":
+                    ledger[args[0]].append(n)
+        probes = []
+        if expected.isupper() and expected != "OK":
+            for account, changes in ledger.items():
+                history = json.dumps(changes, separators=(",", ":"))
+                probes.extend([f"balance {account} {sum(changes)}", f"history {account} {history}"])
+        steps.extend([*probes, line, *probes])
+    for key, lines in cases.items():
+        if not lines:
+            raise ValueError(key)
+        (folder / (key + ".txt")).write_text("\n".join(lines) + "\n")
+    return len(cases)
+
+
+def native(lang, name, work):
+    solution, adapter, support = LANGUAGES[lang]
+    public = ROOT / "public/wallet/v1" / lang
+    private = ROOT / "evaluator" / lang
+    for file in support:
+        shutil.copyfile(public / file, work / file)
+    shutil.copyfile(private / (name + Path(solution).suffix), work / solution)
+    expected = expand_cases(work)
+    if name in ("precedence", "reversed"):
+        shutil.copyfile(private / "alternate.py", work / "alternate.py")
+    shutil.copyfile(private / adapter, work / adapter)
+
+    def require(*cmd):
+        if run(work, *cmd):
+            raise RuntimeError(f"{cmd[0]} setup failed")
+
+    if lang == "cpp":
+        require("cmake", "-S", ".", "-B", "build")
+        compiler = ["cmake", "--build", "build"]
+    elif lang == "go":
+        require("go", "version")
+        compiler = ["go", "test", "-c", "-o", "wallet.test", "."]
+    elif lang == "python":
+        require("python3", "-m", "pytest", "--version")
+        compiler = ["python3", "-m", "py_compile", solution]
+    else:
+        require("dotnet", "restore")
+        compiler = ["dotnet", "build", "--no-restore"]
+
+    build = process(compiler, cwd=work, capture_output=True, text=True, timeout=240)
+    if build.returncode:
+        output = build.stdout + build.stderr
+        print(output, file=sys.stderr)
+        if any(solution in line and ("error" in line.lower() or "SyntaxError" in output) for line in output.splitlines()) or (lang == "go" and solution in output):
+            return "COMPILE_ERROR", 0, 0
+        raise RuntimeError("Build failed without a fixture diagnostic")
+
+    if lang == "cpp":
+        code = run(work, "./build/check_wallet", "--gtest_output=xml:results.xml")
+    elif lang == "python":
+        code = run(work, "python3", "-m", "pytest", "-q", "--junitxml=results.xml")
+    elif lang == "csharp":
+        code = run(work, "dotnet", "test", "--no-build", "--results-directory", ".",
+                   "--logger", "trx;LogFileName=results.xml")
+    else:
+        proc = process(["go", "tool", "test2json", "-t", "./wallet.test", "-test.v=test2json"], cwd=work,
+                              capture_output=True, text=True, timeout=240)
+        code = proc.returncode
+        outcomes = []
+        for line in proc.stdout.splitlines():
+            event = json.loads(line)
+            if event.get("Test", "").startswith("TestWallet/"):
+                if event["Action"] in ("pass", "fail"):
+                    outcomes.append(event["Action"])
+                    if event["Action"] == "fail":
+                        failures.append(event["Test"].split("/")[-1])
+                if "Output" in event:
+                    print(event["Output"], file=sys.stderr, end="")
+        if not outcomes:
+            print(proc.stderr, file=sys.stderr)
+        total, failed = len(outcomes), outcomes.count("fail")
+
+    if lang == "csharp":
+        results = ET.parse(work / "results.xml").findall(".//{*}UnitTestResult")
+        for result in results:
+            if result.get("outcome") == "Failed":
+                failures.append(case_id(result.get("testName", "")))
+        outcomes = [r.get("outcome") for r in results]
+        if set(outcomes) - {"Passed", "Failed"}:
+            raise RuntimeError("Unexpected TRX outcome")
+        total, failed = len(results), outcomes.count("Failed")
+    elif lang != "go":
+        report = ET.parse(work / "results.xml")
+        tests = report.findall(".//testcase")
+        if report.findall(".//error") or report.findall(".//skipped"):
+            raise RuntimeError("Test suite error")
+        for t in tests:
+            if t.find("failure") is not None:
+                failures.append(case_id(t.get("name", "")))
+        total = len(tests)
+        failed = sum(t.find("failure") is not None for t in tests)
+    if not total or total != expected or code != int(failed > 0):
+        raise RuntimeError(f"Inconsistent report: exit {code}, {total} tests, {failed} failed")
+    return ("WRONG_ANSWER" if failed else "ACCEPTED"), total, failed
+
+
+def case_id(label):
+    matches = [key for key in scenarios if key in re.split("[^a-zA-Z0-9]+", label)]
+    if len(matches) != 1:
+        raise ValueError("Ambiguous scenario " + label)
+    return matches[0]
+
+
+if __name__ == "__main__":
+    args = sys.argv[1:]
+    if len(args) == 1:
+        args.insert(0, "java")
+    if len(args) != 2 or args[0] not in LANGUAGES or (args[1] not in ("reference", "wrong", "broken") and not (args[0] == "python" and args[1] in ("alternate", "reversed", "precedence"))):
+        sys.exit("usage: ./judge [java|cpp|csharp|python|go] reference|wrong|broken")
+    lang, name = args
+    failures = []
+    scenarios = []
+    try:
+        scenarios = [x[1:-1] for x in (ROOT / "evaluator/v1.cases").read_text().splitlines() if x.startswith("[")]
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            verdict, total, failed = evaluate(name, work) if lang == "java" else native(lang, name, work)
+            if failed != len(set(failures)) or set(failures) - set(scenarios):
+                raise ValueError("Failure IDs disagree with report")
+    except ResourceLimit:
+        verdict, total, failed = "RESOURCE_LIMIT", 0, 0
+    except subprocess.TimeoutExpired:
+        verdict, total, failed = "TIMEOUT", 0, 0
+    except (OSError, RuntimeError, subprocess.SubprocessError, ET.ParseError, ValueError,
+            KeyError, IndexError, UnboundLocalError) as error:
+        print(error, file=sys.stderr)
+        verdict, total, failed = "JUDGE_ERROR", 0, 0
+    print(json.dumps(dict(schemaVersion=1, problem="digital-wallet", problemVersion=1,
+                          runnerVersion="1.2.0", suiteVersion="1.1.0", scenarioIds=scenarios if total else [], failedIds=sorted(failures) if total else [], language=lang, verdict=verdict, total=total,
+                          passed=total-failed, failed=failed)))
+    sys.exit(EXITS[verdict])

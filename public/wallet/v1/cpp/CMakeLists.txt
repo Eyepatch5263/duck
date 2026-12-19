@@ -1,0 +1,8 @@
+cmake_minimum_required(VERSION 3.20)
+project(wallet LANGUAGES CXX)
+find_package(GTest REQUIRED)
+add_executable(check_wallet tests.cpp)
+target_compile_features(check_wallet PRIVATE cxx_std_17)
+target_link_libraries(check_wallet PRIVATE GTest::gtest_main)
+enable_testing()
+add_test(NAME wallet COMMAND check_wallet WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
