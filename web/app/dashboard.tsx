@@ -517,14 +517,16 @@ export default function Dashboard({
                     <div>
                       <strong>Publish for judging</strong>
                       <p>
-                        Unavailable until a secure isolated runner and GitHub
-                        Actions integration are configured.
+                        GitHub Actions is configured for submissions pushed to
+                        the central repository. In-app publishing remains
+                        unavailable until repository write access and secure,
+                        isolated execution are configured.
                       </p>
                     </div>
                     <button
                       className="quiet"
                       disabled
-                      title="Judging is not configured yet"
+                      title="In-app publishing is not configured yet"
                     >
                       Publish <ArrowRight />
                     </button>
