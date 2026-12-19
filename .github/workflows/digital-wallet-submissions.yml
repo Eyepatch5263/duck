@@ -2,17 +2,11 @@ name: Digital Wallet submissions
 
 on:
   push:
-    branches: [main]
+    branches: 
+      - "submissions/**"
     paths:
-      - "submissions/digital-wallet/v1/users/**"
-      - "scripts/judge_submission.py"
-      - "scripts/submission_matrix.py"
-      - "scripts/submission_paths.py"
-      - "judge"
-      - "evaluator/**"
-      - "public/wallet/v1/**"
-      - "pom.xml"
-      - "src/test/**"
+      - "submissions/**"
+
   pull_request:
     branches: [main]
     paths:
