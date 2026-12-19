@@ -222,11 +222,11 @@ export async function publishToGitHub(
 }
 
 const submissionBranches: Record<Lang, string> = {
-  java: "submissons/java",
-  cpp: "submissons/c++",
-  csharp: "submissons/c#",
-  python: "submissons/python",
-  go: "submissons/go",
+  java: "submissions/java",
+  cpp: "submissions/c++",
+  csharp: "submissions/c#",
+  python: "submissions/python",
+  go: "submissions/go",
 };
 
 export async function publishToCentralRepo(
@@ -272,7 +272,7 @@ export async function publishToCentralRepo(
   };
 
   const branch = submissionBranches[lang];
-  const filePath = `submissions/${account.login}/digital-wallet/v1/${files[lang]}`;
+  const filePath = `submissions/digital-wallet/v1/users/${account.login}/${lang}/${files[lang]}`;
   const baseUrl = `https://api.github.com/repos/${repoFullName}/contents/${filePath}`;
 
   let existingSha: string | undefined;

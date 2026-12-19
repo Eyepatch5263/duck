@@ -2,10 +2,10 @@ name: Digital Wallet submissions
 
 on:
   push:
-    branches: 
+    branches:
       - "submissions/**"
     paths:
-      - "submissions/**"
+      - "submissions/digital-wallet/v1/users/**"
 
   pull_request:
     branches: [main]
