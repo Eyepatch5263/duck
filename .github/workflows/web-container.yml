@@ -41,11 +41,12 @@ jobs:
         run: |
           echo "image_size_bytes=$(docker image inspect --format='{{.Size}}' duck-web:ci)" >> "$GITHUB_OUTPUT"
           echo "started_ms=$(date +%s%3N)" >> "$GITHUB_OUTPUT"
-          docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 duck-web:ci
+          docker run --detach --name duck-web-test --publish 3000:3000 --memory=6g --cpus=2 --pids-limit=512 --env LSP_CAPTURE_CHILD_STDERR=1 duck-web:ci
       - name: Check server and toolchains
         env:
           STARTED_MS: ${{ steps.container.outputs.started_ms }}
           IMAGE_SIZE_BYTES: ${{ steps.container.outputs.image_size_bytes }}
+          DUCK_LSP_TIMEOUT_MS: 90000
         run: |
           set -eu
           echo "container_image_uncompressed_bytes=$IMAGE_SIZE_BYTES"
@@ -62,7 +63,7 @@ jobs:
           ready_ms=$(date +%s%3N)
           echo "container_start_to_first_http_response_ms=$((ready_ms - STARTED_MS))"
           docker exec duck-web-test sh -c 'java -version; javac -version; go version; gopls version; pyright --version; clangd --version; g++ --version; python3 --version; dotnet --version; test -x /opt/roslyn/roslyn-language-server; test -f /opt/jdtls/config_linux/config.ini'
-          if ! docker exec --user node duck-web-test node tests/lsp-container-smoke.mjs; then
+          if ! docker exec --user node --env DUCK_LSP_TIMEOUT_MS="$DUCK_LSP_TIMEOUT_MS" duck-web-test node tests/lsp-container-smoke.mjs; then
             docker logs duck-web-test
             exit 1
           fi

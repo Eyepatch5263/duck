@@ -2,7 +2,10 @@ import { performance } from "node:perf_hooks";
 import WebSocket from "ws";
 
 const base = process.env.DUCK_SMOKE_URL ?? "http://127.0.0.1:3000";
-const timeoutMs = 240_000;
+const timeoutMs = Number(process.env.DUCK_LSP_TIMEOUT_MS ?? 240_000);
+if (!Number.isFinite(timeoutMs) || timeoutMs < 1) {
+  throw new Error("DUCK_LSP_TIMEOUT_MS must be a positive number");
+}
 const cases = [
   {
     lang: "java",
