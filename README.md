@@ -1,4 +1,4 @@
-# BuildRound
+# Duck
 
 Run `sh demo` with Node.js 24 and npm. Open http://127.0.0.1:3000 and choose
 **Try the demo → Digital Wallet** to open the browser editor and save a private
