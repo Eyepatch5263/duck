@@ -56,7 +56,7 @@ RUN set -eux; \
     echo '04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5  /tmp/dotnet-sdk.tar.gz' | sha512sum -c -; \
     tar -xzf /tmp/dotnet-sdk.tar.gz -C "${DOTNET_ROOT}"; \
     rm /tmp/dotnet-sdk.tar.gz; \
-    dotnet tool install --tool-path /opt/roslyn roslyn-language-server --version "${ROSLYN_VERSION}" --prerelease; \
+    dotnet tool install --tool-path /opt/roslyn roslyn-language-server --version "${ROSLYN_VERSION}"; \
     dotnet --version
 
 RUN set -eux; \
