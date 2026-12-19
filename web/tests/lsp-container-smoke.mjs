@@ -2,10 +2,7 @@ import { performance } from "node:perf_hooks";
 import WebSocket from "ws";
 
 const base = process.env.DUCK_SMOKE_URL ?? "http://127.0.0.1:3000";
-const timeoutMs = Number(process.env.DUCK_LSP_TIMEOUT_MS ?? 240_000);
-if (!Number.isFinite(timeoutMs) || timeoutMs < 1) {
-  throw new Error("DUCK_LSP_TIMEOUT_MS must be a positive number");
-}
+const timeoutMs = 240_000;
 const cases = [
   {
     lang: "java",
@@ -183,12 +180,6 @@ function checkLanguageServer(testCase, session) {
         return;
       }
 
-      if (typeof message.method === "string" || message.id === 1) {
-        console.log(`${testCase.lang} LSP message: ${message.method ?? "response"} id=${message.id ?? "none"}`);
-      }
-      if (message.method === "window/logMessage" && typeof message.params?.message === "string") {
-        console.log(`${testCase.lang} LSP log: ${message.params.message.slice(0, 400)}`);
-      }
       if (message.id === 1 && message.error) {
         fail(new Error(`${testCase.lang} initialize rejected: ${JSON.stringify(message.error).slice(0, 1000)}`));
         return;
@@ -213,7 +204,7 @@ function checkLanguageServer(testCase, session) {
               workspace: {
                 applyEdit: false,
                 configuration: true,
-                workspaceFolders: { supported: true, changeNotifications: false },
+                workspaceFolders: true,
               },
               textDocument: {
                 publishDiagnostics: { relatedInformation: true, versionSupport: true },

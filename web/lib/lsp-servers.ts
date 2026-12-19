@@ -57,7 +57,7 @@ export function commandForLanguage(lang: Lang, workspacePath: string): LspComman
         "-Declipse.application=org.eclipse.jdt.ls.core.id1",
         "-Dosgi.bundles.defaultStartLevel=4",
         "-Declipse.product=org.eclipse.jdt.ls.core.product",
-        `-Dlog.level=${process.env.JDTLS_LOG_LEVEL ?? "WARNING"}`,
+        "-Dlog.level=WARNING",
         "--add-modules=ALL-SYSTEM",
         "--add-opens",
         "java.base/java.util=ALL-UNNAMED",
