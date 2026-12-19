@@ -1,4 +1,4 @@
-import { readdirSync } from "node:fs";
+import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Lang } from "./data";
 
@@ -49,6 +49,7 @@ export function commandForLanguage(lang: Lang, workspacePath: string): LspComman
   const common = { cwd: workspacePath, env };
   if (lang === "java") {
     const jdtls = process.env.JDTLS_HOME ?? "/opt/jdtls";
+    const workspaceConfig = join(workspacePath, ".jdtls-config");
     return {
       ...common,
       command: process.env.JAVA_COMMAND ?? "java",
@@ -65,7 +66,9 @@ export function commandForLanguage(lang: Lang, workspacePath: string): LspComman
         "-jar",
         javaLauncher(),
         "-configuration",
-        process.env.JDTLS_CONFIG ?? join(jdtls, "config_linux"),
+        existsSync(workspaceConfig)
+          ? workspaceConfig
+          : process.env.JDTLS_CONFIG ?? join(jdtls, "config_linux"),
         "-data",
         join(workspacePath, ".jdtls-data"),
       ],

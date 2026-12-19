@@ -100,6 +100,14 @@ export function createLspSession(
     cpSync(starterDir, workspacePath, { recursive: true });
     writeFileSync(join(workspacePath, files[lang]), source, "utf8");
 
+    if (lang === "java") {
+      const jdtls = process.env.JDTLS_HOME ?? "/opt/jdtls";
+      const config = process.env.JDTLS_CONFIG ?? join(jdtls, "config_linux");
+      if (existsSync(config)) {
+        cpSync(config, join(workspacePath, ".jdtls-config"), { recursive: true });
+      }
+    }
+
     if (lang === "cpp") {
       writeFileSync(
         join(workspacePath, "compile_flags.txt"),

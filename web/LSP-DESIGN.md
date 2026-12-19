@@ -12,7 +12,7 @@ The bridge debounces document changes and keeps the selected server alive for th
 
 | Language | Server and stdio command | Container notes |
 |---|---|---|
-| Java | Eclipse JDT LS; launch its Equinox JAR with `-configuration config_linux -data <unique-workspace-dir>` and no `CLIENT_PORT`/`CLIENT_HOST` so stdio is used. | Current reviewed upstream README requires Java 25 or later. Pin the official release archive and verify its published SHA-256. Keep a unique JDT LS data path per workspace. |
+| Java | Eclipse JDT LS; launch its Equinox JAR with a per-session writable copy of `config_linux` and `-data <unique-workspace-dir>`, without `CLIENT_PORT`/`CLIENT_HOST` so stdio is used. | Current reviewed upstream README requires Java 25 or later. Pin the official release archive and verify its published SHA-256. The Equinox launcher extracts a native library into its configuration folder, so a read-only shared image config fails; Duck copies it into each temporary workspace. |
 | Go | `gopls serve` | Retain a supported Go toolchain on PATH at runtime. gopls invokes the Go command while loading workspace metadata. A `go.mod` or `go.work` gives a clear workspace boundary. |
 | Python | `pyright-langserver --stdio` | Official Pyright npm package needs Node.js; configure trusted interpreter/search paths for project imports and writable temporary storage. |
 | C# | `roslyn-language-server --stdio --autoLoadProjects --telemetryLevel off` | The reviewed tool version is a prerelease and requires .NET 10+. Use a server-generated minimal project rather than user-controlled project/build files. |

@@ -118,12 +118,8 @@ function startLanguageProcess(websocket: WebSocket, id: string, token: string) {
     if (!child.killed) child.kill("SIGTERM");
   };
   registerLspCleanup(id, cleanup);
-  let capturedStderr = "";
-  child.stderr?.on("data", (data) => {
-    // Production drains child logs by default so source and protocol data stay out of app logs.
-    if (process.env.LSP_CAPTURE_CHILD_STDERR === "1") {
-      capturedStderr = (capturedStderr + data.toString("utf8")).slice(-4000);
-    }
+  child.stderr?.on("data", () => {
+    // Drain child logs without forwarding user source or protocol data into app logs.
   });
   child.on("error", (error: NodeJS.ErrnoException) => {
     console.error(`LSP child spawn failed for ${session.lang}: ${error.code ?? "unknown"}`);
@@ -136,9 +132,6 @@ function startLanguageProcess(websocket: WebSocket, id: string, token: string) {
   });
   child.on("exit", (code, signal) => {
     console.info(`LSP child exited for ${session.lang}: code=${code ?? "none"} signal=${signal ?? "none"}`);
-    if (code !== 0 && process.env.LSP_CAPTURE_CHILD_STDERR === "1" && capturedStderr) {
-      console.error(`LSP child stderr (${session.lang}, last 4000 chars):\n${capturedStderr}`);
-    }
     cleanup();
     disconnectLspSession(id);
     if (websocket.readyState === WebSocket.OPEN) websocket.close(1011, "Language server exited");
