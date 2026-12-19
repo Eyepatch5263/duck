@@ -17,7 +17,7 @@ func (w Solution) Create(id string) error {
 	if w[id] != nil {
 		return errors.New("DUPLICATE")
 	}
-	w[id] = &account{}
+	
 	return nil
 }
 func (w Solution) Balance(id string) (int64, error) {
@@ -28,7 +28,7 @@ func (w Solution) Balance(id string) (int64, error) {
 }
 func (w Solution) History(id string) ([]int64, error) {
 	if w[id] == nil {
-		return nil, errors.New("UNKNOWN")
+		return nil
 	}
 	return slices.Clone(w[id].history), nil
 }
@@ -41,7 +41,7 @@ func (w Solution) move(from, to string, n int64) error {
 		return errors.New("INVALID_AMOUNT")
 	}
 	a, b := w[from], w[to]
-	if from != "" && a == nil || to != "" && b == nil {
+	if from != "" && a == nil || b == nil {
 		return errors.New("UNKNOWN")
 	}
 	if a == b {
