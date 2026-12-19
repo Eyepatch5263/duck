@@ -1,8 +1,9 @@
 "use client";
 import { Brand } from "./brand";
 import SolutionEditor from "./solution-editor";
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { SignOutButton } from "./auth-buttons";
+import { lintSource, type LintDiagnostic } from "../lib/lint";
 import {
   Boxes,
   ArrowRight,
@@ -115,6 +116,17 @@ export default function Dashboard({
     } | null;
   } | null>(null);
   const [updated, setUpdated] = useState("");
+  const [checking, setChecking] = useState(false);
+  const [compilerDiagnostics, setCompilerDiagnostics] = useState<
+    LintDiagnostic[] | null
+  >(null);
+  const [checkEngine, setCheckEngine] = useState("");
+  const staticDiagnostics = useMemo(
+    () => (draftState === "loading" ? [] : lintSource(lang, source)),
+    [lang, source, draftState],
+  );
+  const diagnostics = compilerDiagnostics ?? staticDiagnostics;
+  const lintErrors = diagnostics.filter((d) => d.severity === "error");
   const problem = catalog.find((p) => p.id === id);
   const run = runs.find((r) => r.id === id);
   const detail = run && JSON.parse(run.details);
@@ -185,6 +197,26 @@ export default function Dashboard({
       setDraftState("error");
     } finally {
       setSaving(false);
+    }
+  }
+  async function runCompilerCheck() {
+    setChecking(true);
+    setError("");
+    try {
+      const response = await fetch("/api/check", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang, source }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Code check failed.");
+      setCompilerDiagnostics(result.diagnostics ?? []);
+      setCheckEngine(result.engine ?? "");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Code check failed.");
+    } finally {
+      setChecking(false);
     }
   }
   async function publishDraft() {
@@ -568,9 +600,44 @@ export default function Dashboard({
                       onChange={(value) => {
                         setSource(value);
                         setDraftState("unsaved");
+                        setCompilerDiagnostics(null);
+                        setCheckEngine("");
                       }}
                       filename={files[lang]}
                     />
+                  )}
+                  {draftState !== "loading" && (
+                    <div className="lint-panel" aria-live="polite">
+                      {diagnostics.length === 0 ? (
+                        <div className="lint-ok">
+                          <CheckCircle2 />
+                          <span>
+                            {checkEngine
+                              ? `Compiled & checked (${checkEngine})`
+                              : "Syntax & contract checks passed"}
+                          </span>
+                        </div>
+                      ) : (
+                        <ul className="lint-list">
+                          {diagnostics.slice(0, 6).map((d, idx) => (
+                            <li key={idx} className={`lint-item ${d.severity}`}>
+                              <span className="lint-tag">
+                                {d.severity === "error" ? "ERR" : "WARN"}
+                              </span>
+                              {d.line ? (
+                                <span className="lint-line">L{d.line}</span>
+                              ) : null}
+                              <span>{d.message}</span>
+                            </li>
+                          ))}
+                          {diagnostics.length > 6 && (
+                            <li className="lint-more">
+                              +{diagnostics.length - 6} more issue(s)
+                            </li>
+                          )}
+                        </ul>
+                      )}
+                    </div>
                   )}
                   <div className="editor-actions">
                     <span className="draft-meta">
@@ -579,18 +646,28 @@ export default function Dashboard({
                         ? `Last saved ${new Date(updated).toLocaleString()}`
                         : "Private draft · saved to your account"}
                     </span>
-                    <button
-                      className="btn"
-                      disabled={
-                        saving ||
-                        draftState === "loading" ||
-                        draftState === "error"
-                      }
-                      onClick={saveDraft}
-                    >
-                      <Save />
-                      {saving ? "Saving…" : "Save draft"}
-                    </button>
+                    <div className="row">
+                      <button
+                        type="button"
+                        className="quiet"
+                        disabled={checking || draftState === "loading"}
+                        onClick={runCompilerCheck}
+                      >
+                        {checking ? "Checking…" : "Check code"}
+                      </button>
+                      <button
+                        className="btn"
+                        disabled={
+                          saving ||
+                          draftState === "loading" ||
+                          draftState === "error"
+                        }
+                        onClick={saveDraft}
+                      >
+                        <Save />
+                        {saving ? "Saving…" : "Save draft"}
+                      </button>
+                    </div>
                   </div>
                   {error && <p role="alert">{error}</p>}
                   <div className="publish-box">
@@ -600,7 +677,9 @@ export default function Dashboard({
                       <p>
                         {demo
                           ? "GitHub publishing requires live mode."
-                          : `Commits ${files[lang]} to your connected GitHub account and triggers judging.`}
+                          : lintErrors.length > 0
+                            ? `Fix ${lintErrors.length} syntax/contract error(s) above before publishing.`
+                            : `Commits ${files[lang]} to your connected GitHub account and triggers judging.`}
                       </p>
                       {published && (
                         <div>
@@ -661,7 +740,10 @@ export default function Dashboard({
                       type="button"
                       className="btn"
                       disabled={
-                        demo || publishing || draftState === "loading"
+                        demo ||
+                        publishing ||
+                        draftState === "loading" ||
+                        lintErrors.length > 0
                       }
                       onClick={publishDraft}
                     >
