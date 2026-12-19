@@ -18,6 +18,8 @@ The bridge debounces document changes and keeps the selected server alive for th
 | C# | `roslyn-language-server --stdio --telemetryLevel off`; after `initialized`, send Roslyn's `project/open` notification with the trusted generated project URI. | The reviewed tool version is a prerelease and requires .NET 10+. Use a server-generated minimal project rather than user-controlled project/build files; do not rely on implicit project discovery for diagnostics. |
 | C++ | `clangd` | Provide a compilation database or `compile_flags.txt` and the relevant non-builtin headers. Do not enable `--query-driver` for untrusted workspace configuration without a strict allowlist. |
 
+For Roslyn, wait for `workspace/projectInitializationComplete` after `project/open` before requesting C# diagnostics. The client then issues `textDocument/diagnostic` after document open and debounced edits, normalizes full reports for Monaco, and ignores responses for older document versions. A bounded readiness fallback prevents a missing notification from blocking the session indefinitely. The container smoke test exercises pull diagnostics through invalid → valid → invalid edits and retries early empty/stale reports until the expected state appears or the test times out. The other configured language servers continue to publish diagnostics.
+
 Pin server versions, runtimes, native artifact checksums where supplied, and base image digests for production reproducibility. Check server CLI compatibility whenever versions are updated.
 
 ## Security and correctness boundaries

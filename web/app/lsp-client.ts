@@ -1,5 +1,8 @@
 import type { Lang } from "../lib/data";
-import { normalizeLspDiagnostics, type LintDiagnostic } from "../lib/lsp-protocol";
+import {
+  normalizeLspDiagnostics,
+  type LintDiagnostic,
+} from "../lib/lsp-protocol";
 
 export type LspSessionPayload = {
   id: string;
@@ -60,18 +63,40 @@ export function connectLspSession(
     const socket = new WebSocket(
       `${protocol}//${window.location.host}/api/lsp/connect/${encodeURIComponent(session.id)}`,
     );
+    const usesPullDiagnostics = session.lang === "csharp";
     let settled = false;
     let initialized = false;
+    let documentOpened = false;
+    let projectReady = !usesPullDiagnostics;
     let disposed = false;
     let documentVersion = 1;
     let activeSource = source;
+    let nextRequestId = 2;
+    let pullRequestId: number | undefined;
+    let pullRequestVersion: number | undefined;
+    let diagnosticsDirty = false;
+    let pullRequestTimer: number | undefined;
+    let pullDiagnosticsTimer: number | undefined;
+    let projectReadinessTimer: number | undefined;
     const initializeRequestId = 1;
     const timeout = window.setTimeout(() => {
       fail("Language server did not become ready in time.");
     }, 30_000);
 
     const send = (message: unknown) => {
-      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+      if (socket.readyState === WebSocket.OPEN)
+        socket.send(JSON.stringify(message));
+    };
+
+    const clearPullTimers = () => {
+      if (pullRequestTimer !== undefined) window.clearTimeout(pullRequestTimer);
+      if (pullDiagnosticsTimer !== undefined)
+        window.clearTimeout(pullDiagnosticsTimer);
+      if (projectReadinessTimer !== undefined)
+        window.clearTimeout(projectReadinessTimer);
+      pullRequestTimer = undefined;
+      pullDiagnosticsTimer = undefined;
+      projectReadinessTimer = undefined;
     };
 
     const fail = (message: string) => {
@@ -81,13 +106,85 @@ export function connectLspSession(
         window.clearTimeout(timeout);
         reject(new Error(message));
       }
-      if (socket.readyState === WebSocket.OPEN || socket.readyState === WebSocket.CONNECTING) {
+      clearPullTimers();
+      if (
+        socket.readyState === WebSocket.OPEN ||
+        socket.readyState === WebSocket.CONNECTING
+      ) {
         socket.close();
       }
     };
 
+    const sendPullDiagnostics = () => {
+      pullDiagnosticsTimer = undefined;
+      if (
+        !usesPullDiagnostics ||
+        disposed ||
+        !initialized ||
+        !documentOpened ||
+        !projectReady ||
+        !diagnosticsDirty
+      ) {
+        return;
+      }
+      if (pullRequestId !== undefined) return;
+
+      diagnosticsDirty = false;
+      const id = nextRequestId++;
+      pullRequestId = id;
+      pullRequestVersion = documentVersion;
+      pullRequestTimer = window.setTimeout(() => {
+        if (pullRequestId !== id) return;
+        pullRequestId = undefined;
+        pullRequestVersion = undefined;
+        pullRequestTimer = undefined;
+        callbacks.onStatus(
+          "unavailable",
+          "Roslyn diagnostics request timed out.",
+        );
+      }, 60_000);
+      send({
+        jsonrpc: "2.0",
+        id,
+        method: "textDocument/diagnostic",
+        params: { textDocument: { uri: session.documentUri } },
+      });
+    };
+
+    const schedulePullDiagnostics = (delay = 300) => {
+      if (!usesPullDiagnostics || disposed) return;
+      diagnosticsDirty = true;
+      if (
+        !initialized ||
+        !documentOpened ||
+        !projectReady ||
+        pullRequestId !== undefined
+      )
+        return;
+      if (pullDiagnosticsTimer !== undefined)
+        window.clearTimeout(pullDiagnosticsTimer);
+      pullDiagnosticsTimer = window.setTimeout(sendPullDiagnostics, delay);
+    };
+
+    const markProjectReady = (usedFallback = false) => {
+      if (!usesPullDiagnostics || projectReady) return;
+      projectReady = true;
+      if (projectReadinessTimer !== undefined) {
+        window.clearTimeout(projectReadinessTimer);
+        projectReadinessTimer = undefined;
+      }
+      if (usedFallback) {
+        callbacks.onStatus(
+          "checking",
+          "Roslyn project readiness notification was not received; continuing with a bounded fallback.",
+        );
+      }
+      if (diagnosticsDirty) schedulePullDiagnostics(0);
+    };
+
     const respondToServerRequest = (message: Record<string, unknown>) => {
-      if (!Object.hasOwn(message, "id") || typeof message.method !== "string") return;
+      if (!Object.hasOwn(message, "id") || typeof message.method !== "string")
+        return;
       const params = (message.params ?? {}) as {
         items?: Array<{ section?: string }>;
       };
@@ -101,7 +198,12 @@ export function connectLspSession(
       } else if (message.method === "workspace/workspaceFolders") {
         result = [{ uri: session.workspaceUri, name: "Duck solution" }];
       } else if (message.method === "workspace/applyEdit") {
-        result = { applied: false, failureReason: "Editor workspace edits are disabled." };
+        result = {
+          applied: false,
+          failureReason: "Editor workspace edits are disabled.",
+        };
+      } else if (message.method === "workspace/diagnostic/refresh") {
+        schedulePullDiagnostics(0);
       }
       send({ jsonrpc: "2.0", id: message.id, result });
     };
@@ -120,7 +222,11 @@ export function connectLspSession(
       }
 
       if (message.type === "duck-error") {
-        fail(typeof message.message === "string" ? message.message : "Language server failed to start.");
+        fail(
+          typeof message.message === "string"
+            ? message.message
+            : "Language server failed to start.",
+        );
         return;
       }
       if (message.type === "duck-ready") {
@@ -133,7 +239,9 @@ export function connectLspSession(
             clientInfo: { name: "Duck Monaco editor", version: "1" },
             rootUri: session.workspaceUri,
             rootPath: new URL(session.workspaceUri).pathname,
-            workspaceFolders: [{ uri: session.workspaceUri, name: "Duck solution" }],
+            workspaceFolders: [
+              { uri: session.workspaceUri, name: "Duck solution" },
+            ],
             capabilities: {
               workspace: {
                 applyEdit: false,
@@ -141,10 +249,24 @@ export function connectLspSession(
                 workspaceFolders: true,
               },
               textDocument: {
-                publishDiagnostics: { relatedInformation: true, versionSupport: true },
-                synchronization: { dynamicRegistration: false, willSave: false, didSave: false },
+                publishDiagnostics: {
+                  relatedInformation: true,
+                  versionSupport: true,
+                },
+                diagnostic: {
+                  dynamicRegistration: false,
+                  relatedDocumentSupport: false,
+                },
+                synchronization: {
+                  dynamicRegistration: false,
+                  willSave: false,
+                  didSave: false,
+                },
                 definition: { dynamicRegistration: false, linkSupport: true },
-                hover: { dynamicRegistration: false, contentFormat: ["markdown", "plaintext"] },
+                hover: {
+                  dynamicRegistration: false,
+                  contentFormat: ["markdown", "plaintext"],
+                },
               },
               general: { positionEncodings: ["utf-16"] },
             },
@@ -160,12 +282,20 @@ export function connectLspSession(
         settled = true;
         window.clearTimeout(timeout);
         send({ jsonrpc: "2.0", method: "initialized", params: {} });
-        if (session.lang === "csharp") {
+        if (usesPullDiagnostics) {
           send({
             jsonrpc: "2.0",
             method: "project/open",
-            params: { projects: [new URL("DuckAnalysis.csproj", session.workspaceUri).href] },
+            params: {
+              projects: [
+                new URL("DuckAnalysis.csproj", session.workspaceUri).href,
+              ],
+            },
           });
+          projectReadinessTimer = window.setTimeout(
+            () => markProjectReady(true),
+            30_000,
+          );
         }
         send({
           jsonrpc: "2.0",
@@ -179,7 +309,12 @@ export function connectLspSession(
             },
           },
         });
-        callbacks.onStatus("ready");
+        documentOpened = true;
+        if (usesPullDiagnostics) {
+          diagnosticsDirty = true;
+          if (projectReady) schedulePullDiagnostics(0);
+        }
+        callbacks.onStatus(usesPullDiagnostics ? "checking" : "ready");
         resolve({
           change(nextSource) {
             if (disposed || !initialized || nextSource === activeSource) return;
@@ -190,14 +325,19 @@ export function connectLspSession(
               jsonrpc: "2.0",
               method: "textDocument/didChange",
               params: {
-                textDocument: { uri: session.documentUri, version: documentVersion },
+                textDocument: {
+                  uri: session.documentUri,
+                  version: documentVersion,
+                },
                 contentChanges: [{ text: nextSource }],
               },
             });
+            if (usesPullDiagnostics) schedulePullDiagnostics();
           },
           dispose() {
             if (disposed) return;
             disposed = true;
+            clearPullTimers();
             if (initialized) {
               send({
                 jsonrpc: "2.0",
@@ -212,16 +352,66 @@ export function connectLspSession(
         return;
       }
 
+      if (message.method === "workspace/projectInitializationComplete") {
+        markProjectReady();
+        return;
+      }
+
+      if (typeof message.id === "number" && message.id === pullRequestId) {
+        const requestedVersion = pullRequestVersion;
+        if (pullRequestTimer !== undefined)
+          window.clearTimeout(pullRequestTimer);
+        pullRequestTimer = undefined;
+        pullRequestId = undefined;
+        pullRequestVersion = undefined;
+        if (message.error) {
+          callbacks.onStatus(
+            "unavailable",
+            String(
+              message.error.message ?? "Roslyn diagnostics request failed.",
+            ),
+          );
+        } else if (requestedVersion === documentVersion) {
+          const report = message.result;
+          if (report?.kind === "full" && Array.isArray(report.items)) {
+            callbacks.onDiagnostics(normalizeLspDiagnostics(report.items));
+            callbacks.onStatus("ready");
+          } else if (report?.kind === "unchanged") {
+            callbacks.onStatus("ready");
+          } else {
+            callbacks.onStatus(
+              "unavailable",
+              "Roslyn returned an unsupported diagnostics report.",
+            );
+          }
+        }
+        if (diagnosticsDirty || requestedVersion !== documentVersion)
+          schedulePullDiagnostics(0);
+        return;
+      }
+
       if (message.error) {
         if (message.id === initializeRequestId) {
-          fail(String(message.error.message ?? "Language server initialization failed."));
+          fail(
+            String(
+              message.error.message ?? "Language server initialization failed.",
+            ),
+          );
         }
         return;
       }
       if (message.method === "textDocument/publishDiagnostics") {
-        const params = message.params as { uri?: string; version?: number; diagnostics?: unknown };
+        const params = message.params as {
+          uri?: string;
+          version?: number;
+          diagnostics?: unknown;
+        };
         if (params.uri !== session.documentUri) return;
-        if (typeof params.version === "number" && params.version < documentVersion) return;
+        if (
+          typeof params.version === "number" &&
+          params.version < documentVersion
+        )
+          return;
         callbacks.onDiagnostics(normalizeLspDiagnostics(params.diagnostics));
         callbacks.onStatus("ready");
         return;
@@ -231,11 +421,16 @@ export function connectLspSession(
       }
     });
 
-    socket.addEventListener("error", () => fail("Could not connect to the live language server."));
+    socket.addEventListener("error", () =>
+      fail("Could not connect to the live language server."),
+    );
     socket.addEventListener("close", () => {
       window.clearTimeout(timeout);
-      if (!disposed && settled) callbacks.onStatus("unavailable", "Language server connection closed.");
-      if (!settled) fail("Language server connection closed before it was ready.");
+      clearPullTimers();
+      if (!disposed && settled)
+        callbacks.onStatus("unavailable", "Language server connection closed.");
+      if (!settled)
+        fail("Language server connection closed before it was ready.");
     });
   });
 }
