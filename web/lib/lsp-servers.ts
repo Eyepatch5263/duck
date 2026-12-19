@@ -94,7 +94,7 @@ export function commandForLanguage(lang: Lang, workspacePath: string): LspComman
       command:
         process.env.ROSLYN_LANGUAGE_SERVER ??
         "/opt/roslyn/roslyn-language-server",
-      args: ["--stdio", "--autoLoadProjects", "--telemetryLevel", "off"],
+      args: ["--stdio", "--telemetryLevel", "off"],
     };
   }
   return {

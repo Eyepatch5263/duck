@@ -223,6 +223,13 @@ function checkLanguageServer(testCase, session) {
         console.log(`${testCase.lang} LSP initialized`);
         const initialDiagnostics = waitForDiagnostics(true, "initial error");
         send({ jsonrpc: "2.0", method: "initialized", params: {} });
+        if (testCase.lang === "csharp") {
+          send({
+            jsonrpc: "2.0",
+            method: "project/open",
+            params: { projects: [new URL("DuckAnalysis.csproj", session.workspaceUri).href] },
+          });
+        }
         send({
           jsonrpc: "2.0",
           method: "textDocument/didOpen",

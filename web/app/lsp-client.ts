@@ -138,7 +138,7 @@ export function connectLspSession(
               workspace: {
                 applyEdit: false,
                 configuration: true,
-                workspaceFolders: { supported: true, changeNotifications: false },
+                workspaceFolders: true,
               },
               textDocument: {
                 publishDiagnostics: { relatedInformation: true, versionSupport: true },
@@ -160,6 +160,13 @@ export function connectLspSession(
         settled = true;
         window.clearTimeout(timeout);
         send({ jsonrpc: "2.0", method: "initialized", params: {} });
+        if (session.lang === "csharp") {
+          send({
+            jsonrpc: "2.0",
+            method: "project/open",
+            params: { projects: [new URL("DuckAnalysis.csproj", session.workspaceUri).href] },
+          });
+        }
         send({
           jsonrpc: "2.0",
           method: "textDocument/didOpen",
