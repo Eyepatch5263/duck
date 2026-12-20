@@ -26,21 +26,24 @@ try {
   const click = async (text) =>
     page.getByText(text, { exact: true }).first().click();
   await page.goto(base);
-  await show("Try the demo");
-  await click("Try the demo");
+  await show("Start practicing");
+  await click("Start practicing");
   await show("Choose a problem");
   await page.locator("main[data-ready=true]").waitFor();
   assert.equal(await page.locator(".card").count(), 10);
   await page.getByPlaceholder("Search problems or topics").fill("wallet");
-  await page.getByLabel("Status").selectOption("Tested");
+  await page.getByLabel("Status").selectOption("");
   await page.waitForFunction(
     () => document.querySelectorAll(".card").length === 1,
   );
   assert.equal(await page.locator(".card").count(), 1);
   await click("Digital Wallet");
-  await show("Write your implementation");
+  await show("Solution workspace");
   await page.locator("main[data-ready=true]").waitFor();
   await page.getByText("Solution.java", { exact: true }).first().waitFor();
+  await page.getByRole("button", { name: "Run public sample tests in the isolated sandbox" }).waitFor();
+  await page.getByRole("button", { name: "Submit to the full 13-scenario test suite" }).waitFor();
+  await page.getByText("Commit solution to GitHub", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Save draft" }).click();
   await show("Draft saved");
   for (const [lang, name] of Object.entries({

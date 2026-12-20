@@ -155,16 +155,14 @@ export default function Dashboard({
     key !== "wallet"
       ? "Brief only"
       : accepted.length
-        ? "Example passed"
+        ? "Accepted"
         : runs.length
           ? "Attempted"
           : "Ready";
   const shown = catalog.filter(
     (p) =>
       (!level || level === p.level) &&
-      (!filter ||
-        filter === status(p.id) ||
-        (filter === "Tested" && p.id === "wallet")) &&
+      (!filter || filter === status(p.id)) &&
       [p.title, p.tag, p.summary]
         .join(" ")
         .toLowerCase()
@@ -489,22 +487,22 @@ export default function Dashboard({
                 <span className="eyebrow-mark" /> YOUR PRACTICE SPACE
               </div>
               <h1>Choose a problem</h1>
-              <p>Machine-coding prompts built around real system behavior.</p>
+              <p>Ten design briefs. Digital Wallet is currently the runnable challenge.</p>
             </div>
             <div className="heading-stats">
               <div>
-                <strong>10</strong>
-                <span>problems</span>
+                <strong>{String(catalog.length).padStart(2, "0")}</strong>
+                <span>briefs</span>
               </div>
               <i />
               <div>
-                <strong>05</strong>
+                <strong>{String(Object.keys(languages).length).padStart(2, "0")}</strong>
                 <span>languages</span>
               </div>
               <i />
               <div>
                 <strong>01</strong>
-                <span>complete</span>
+                <span>runnable</span>
               </div>
             </div>
           </section>
@@ -532,10 +530,9 @@ export default function Dashboard({
             >
               <option value="">All statuses</option>
               {[
-                "Tested",
                 "Ready",
                 "Attempted",
-                "Example passed",
+                "Accepted",
                 "Brief only",
               ].map((x) => (
                 <option key={x}>{x}</option>
@@ -562,8 +559,8 @@ export default function Dashboard({
                 <div className="card-title-row">
                   <h3>{p.title}</h3>
                   {p.id === "wallet" && (
-                    <span className="tested-pill">
-                      <CheckCircle2 /> FULL CHALLENGE
+                    <span className="runnable-pill">
+                      <Play /> RUNNABLE
                     </span>
                   )}
                 </div>
@@ -613,8 +610,8 @@ export default function Dashboard({
                   </div>
                   <h1>Digital Wallet</h1>
                   <p>
-                    Move money safely. Build an implementation that keeps every
-                    transaction atomic.
+                    Design a wallet that preserves balances and history when a
+                    transaction fails.
                   </p>
                 </div>
                 <span className="level Medium">MEDIUM</span>
@@ -626,7 +623,7 @@ export default function Dashboard({
                       <small>
                         <Code2 /> YOUR SOLUTION
                       </small>
-                      <h2>Write your implementation</h2>
+                      <h2>Solution workspace</h2>
                     </div>
                     <span className={`save-state ${draftState}`}>
                       <i />
@@ -730,8 +727,8 @@ export default function Dashboard({
                         <p className="lsp-message">{lspMessage}</p>
                       )}
                       <p className="execution-note">
-                        Compiler and editor diagnostics only · this is not a
-                        test-case run.
+                        These are editor/compiler diagnostics, not sample or
+                        full-suite test results.
                       </p>
                     </div>
                   )}
@@ -740,7 +737,7 @@ export default function Dashboard({
                       <Clock3 />
                       {updated
                         ? `Last saved ${new Date(updated).toLocaleString()}`
-                        : "Private draft · saved to your account"}
+                        : "Private draft · not saved yet"}
                     </span>
                     <div className="editor-btn-group">
                       <button
@@ -755,11 +752,12 @@ export default function Dashboard({
                       <button
                         type="button"
                         className="quiet"
+                        aria-label="Run public sample tests in the isolated sandbox"
                         disabled={running || submitting || draftState === "loading"}
                         onClick={runSampleTests}
                       >
                         <Play />
-                        {running ? "Running…" : "Run Tests"}
+                        {running ? "Running…" : "Run samples"}
                       </button>
                       <button
                         type="button"
@@ -777,11 +775,12 @@ export default function Dashboard({
                       <button
                         type="button"
                         className="btn btn-submit"
+                        aria-label="Submit to the full 13-scenario test suite"
                         disabled={submitting || running || draftState === "loading"}
                         onClick={submitSolution}
                       >
                         <Send />
-                        {submitting ? "Submitting…" : "Submit"}
+                        {submitting ? "Submitting…" : "Submit full suite"}
                       </button>
                     </div>
                   </div>
@@ -790,12 +789,12 @@ export default function Dashboard({
                       <div className="console-head">
                         <span className="console-title">
                           {running
-                            ? "Running sample tests in sandbox…"
+                            ? "Running public sample tests in the isolated sandbox…"
                             : submitting
-                              ? "Evaluating full suite in sandbox…"
+                              ? "Evaluating the full 13-scenario suite…"
                               : consoleResult?.mode === "submit"
-                                ? "Submission Result"
-                                : "Sample Test Output"}
+                                ? "Full suite result"
+                                : "Sample run result"}
                         </span>
                         {consoleResult && (
                           <div className="console-meta">
@@ -844,13 +843,13 @@ export default function Dashboard({
                   <div className="publish-box">
                     <GitBranch />
                     <div>
-                      <strong>Publish to GitHub</strong>
+                      <strong>Commit solution to GitHub</strong>
                       <p>
                         {demo
-                          ? "GitHub publishing requires live mode."
+                          ? "Available in live mode. This is separate from sample runs and full-suite submissions in Duck."
                           : lintErrors.length > 0
                             ? `Fix ${lintErrors.length} reported compiler/language-server error(s) above before publishing.`
-                            : `Commits ${files[lang]} to your connected GitHub account and triggers judging.`}
+                            : `Commits ${files[lang]} to the connected repository. Any matching GitHub Actions workflow reports separately.`}
                       </p>
                       {published && (
                         <div>
@@ -918,7 +917,7 @@ export default function Dashboard({
                       }
                       onClick={publishDraft}
                     >
-                      {publishing ? "Publishing…" : "Publish"} <ArrowRight />
+                      {publishing ? "Publishing…" : "Publish to GitHub"} <ArrowRight />
                     </button>
                   </div>
                 </div>
@@ -978,6 +977,111 @@ export default function Dashboard({
                     <p>
                       <code>{files[lang]}</code>
                     </p>
+                  </article>
+                  <article className="panel">
+                    <small>
+                      02 / {demo ? "Try a demo push" : "Connect GitHub"}
+                    </small>
+                    {demo ? (
+                      <>
+                        <h3>No setup needed</h3>
+                        <p>
+                          Replay a previously verified {languages[lang]} run.
+                          Compare a correct wallet with one that debits too
+                          early. No repository is changed.
+                        </p>
+                        <button
+                          disabled={busy}
+                          onClick={() => action("replay", "reference")}
+                        >
+                          <GitBranch /> Demo push · Correct
+                        </button>
+                        <button
+                          className="quiet"
+                          disabled={busy}
+                          onClick={() => action("replay", "wrong")}
+                        >
+                          Demo push · Rollback bug
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          Install the GitHub App on your personal account and
+                          choose selected repositories only. Use a dedicated
+                          repository with an existing branch.
+                        </p>
+                        <a
+                          className="btn"
+                          href={
+                            "https://github.com/apps/" +
+                            slug +
+                            "/installations/new"
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          Install GitHub App ↗
+                        </a>
+                        <button
+                          disabled={busy}
+                          className="quiet"
+                          onClick={() => action("choices")}
+                        >
+                          Refresh repositories
+                        </button>
+                        {repos &&
+                          (repos.length ? (
+                            <>
+                              <select
+                                aria-label="Repository"
+                                onChange={(e) => select(e.target.value)}
+                              >
+                                {repos.map((r) => (
+                                  <option key={r.repo} value={r.repo}>
+                                    {r.fullname}
+                                  </option>
+                                ))}
+                              </select>
+                              <label>
+                                Branch
+                                <input
+                                  value={branch}
+                                  onChange={(e) => setBranch(e.target.value)}
+                                />
+                              </label>
+                              <button
+                                disabled={busy}
+                                onClick={() => action("link")}
+                              >
+                                Link {languages[lang]} · Replace prior link
+                              </button>
+                            </>
+                          ) : (
+                            <p>No eligible personal repositories found.</p>
+                          ))}
+                        {link && (
+                          <>
+                            <p>
+                              {link.fullname} · {link.branch} ·{" "}
+                              {languages[link.lang]}
+                            </p>
+                            <button
+                              className="quiet"
+                              onClick={() => action("unlink")}
+                            >
+                              Unlink
+                            </button>
+                            {link.lang !== lang && (
+                              <p>
+                                Relink before pushing a different language.
+                              </p>
+                            )}
+                          </>
+                        )}
+                      </>
+                    )}
+                    {error && <p role="alert">{error}</p>}
                   </article>
                 </aside>
               </section>
@@ -1039,112 +1143,7 @@ export default function Dashboard({
                         Edit <code>{files[lang]}</code> in your IDE.
                       </p>
                     </article>
-                    <article className="panel">
-                      <small>
-                        02 / {demo ? "Try a demo push" : "Connect GitHub"}
-                      </small>
-                      {demo ? (
-                        <>
-                          <h3>No setup needed</h3>
-                          <p>
-                            Replay a previously verified {languages[lang]} run.
-                            Compare a correct wallet with one that debits too
-                            early. No repository is changed.
-                          </p>
-                          <button
-                            disabled={busy}
-                            onClick={() => action("replay", "reference")}
-                          >
-                            <GitBranch /> Demo push · Correct
-                          </button>
-                          <button
-                            className="quiet"
-                            disabled={busy}
-                            onClick={() => action("replay", "wrong")}
-                          >
-                            Demo push · Rollback bug
-                          </button>
-                        </>
-                      ) : (
-                        <>
-                          <p>
-                            Install the GitHub App on your personal account and
-                            choose selected repositories only. Use a dedicated
-                            repository with an existing branch.
-                          </p>
-                          <a
-                            className="btn"
-                            href={
-                              "https://github.com/apps/" +
-                              slug +
-                              "/installations/new"
-                            }
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            Install GitHub App ↗
-                          </a>
-                          <button
-                            disabled={busy}
-                            className="quiet"
-                            onClick={() => action("choices")}
-                          >
-                            Refresh repositories
-                          </button>
-                          {repos &&
-                            (repos.length ? (
-                              <>
-                                <select
-                                  aria-label="Repository"
-                                  onChange={(e) => select(e.target.value)}
-                                >
-                                  {repos.map((r) => (
-                                    <option key={r.repo} value={r.repo}>
-                                      {r.fullname}
-                                    </option>
-                                  ))}
-                                </select>
-                                <label>
-                                  Branch
-                                  <input
-                                    value={branch}
-                                    onChange={(e) => setBranch(e.target.value)}
-                                  />
-                                </label>
-                                <button
-                                  disabled={busy}
-                                  onClick={() => action("link")}
-                                >
-                                  Link {languages[lang]} · Replace prior link
-                                </button>
-                              </>
-                            ) : (
-                              <p>No eligible personal repositories found.</p>
-                            ))}
-                          {link && (
-                            <>
-                              <p>
-                                {link.fullname} · {link.branch} ·{" "}
-                                {languages[link.lang]}
-                              </p>
-                              <button
-                                className="quiet"
-                                onClick={() => action("unlink")}
-                              >
-                                Unlink
-                              </button>
-                              {link.lang !== lang && (
-                                <p>
-                                  Relink before pushing a different language.
-                                </p>
-                              )}
-                            </>
-                          )}
-                        </>
-                      )}
-                      {error && <p role="alert">{error}</p>}
-                    </article>
-                    <article>
+                      <article>
                       <small>03 / Work locally</small>
                       <p>
                         Use a fresh personal GitHub repo with a README and an
