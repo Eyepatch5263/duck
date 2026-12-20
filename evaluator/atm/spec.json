@@ -1,0 +1,6 @@
+{
+  "problem": "atm",
+  "version": "1.0.0",
+  "package": "atm",
+  "mainClass": "ATMSystem"
+}

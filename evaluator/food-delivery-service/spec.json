@@ -1,0 +1,6 @@
+{
+  "problem": "food-delivery-service",
+  "version": "1.0.0",
+  "package": "fooddeliveryservice",
+  "mainClass": "FoodDeliveryService"
+}

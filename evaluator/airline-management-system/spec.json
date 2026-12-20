@@ -1,0 +1,6 @@
+{
+  "problem": "airline-management-system",
+  "version": "1.0.0",
+  "package": "airlinemanagementsystem",
+  "mainClass": "AirlineManagementSystem"
+}

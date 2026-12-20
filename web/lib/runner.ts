@@ -3,6 +3,50 @@ import type { Lang } from "./data";
 
 export type RunnerMode = "sample" | "submit";
 
+export type ScenarioMetric = {
+  id: string;
+  category: "contract" | "performance" | string;
+  ops: number;
+  status: "PASSED" | "FAILED" | string;
+  durationMs?: number;
+};
+
+export type PerformanceMetrics = {
+  suiteVersion?: string;
+  compileMs: number;
+  execMs: number;
+  peakMemoryKb: number;
+  operationCount?: number;
+  opsPerSec?: number;
+  scenarios?: ScenarioMetric[];
+};
+
+export type EvaluationFinding = {
+  layer: string;
+  severity: "info" | "warning" | "error";
+  ruleId: string;
+  message: string;
+  location?: string;
+};
+
+export type LayerResult = {
+  id: string;
+  label: string;
+  passed: boolean;
+  score: number;
+  maxScore: number;
+  summary: string;
+  details?: string[];
+};
+
+export type EvaluationReport = {
+  engineVersion: string;
+  overallScore: number;
+  grade: "A" | "B" | "C" | "D" | "F" | string;
+  layers: LayerResult[];
+  findings: EvaluationFinding[];
+};
+
 export type RunnerResult = {
   ok: boolean;
   mode: RunnerMode;
@@ -21,6 +65,8 @@ export type RunnerResult = {
   passed?: number;
   failed?: number;
   failedIds?: string[];
+  metrics?: PerformanceMetrics;
+  report?: EvaluationReport;
 };
 
 const MAX_STDIO_BYTES = 256_000;
@@ -33,7 +79,7 @@ function runnerUrlFor(lang: Lang): string | undefined {
   const perLang: Record<Lang, string | undefined> = {
     java: process.env.RUNNER_JAVA_URL,
     cpp: process.env.RUNNER_CPP_URL,
-    javascript: process.env.RUNNER_JAVASCRIPT_URL,
+    typescript: process.env.RUNNER_TYPESCRIPT_URL,
     python: process.env.RUNNER_PYTHON_URL,
     go: process.env.RUNNER_GO_URL,
   };
@@ -58,6 +104,8 @@ export async function executeInSandbox(
   lang: Lang,
   source: string,
   mode: RunnerMode,
+  problem = "wallet",
+  files?: Record<string, string>,
 ): Promise<RunnerResult> {
   const runnerUrl = runnerUrlFor(lang);
   if (runnerUrl) {
@@ -70,7 +118,7 @@ export async function executeInSandbox(
     const res = await fetch(`${runnerUrl.replace(/\/$/, "")}/run`, {
       method: "POST",
       headers,
-      body: JSON.stringify({ lang, source, mode }),
+      body: JSON.stringify({ problem, lang, source, mode, ...(files ? { files } : {}) }),
       cache: "no-store",
       signal: AbortSignal.timeout(WALL_TIMEOUT_MS[mode]),
     });

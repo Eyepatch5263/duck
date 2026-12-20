@@ -1,0 +1,6 @@
+{
+  "problem": "hotel-management-system",
+  "version": "1.0.0",
+  "package": "hotelmanagementsystem",
+  "mainClass": "BookingService"
+}

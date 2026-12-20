@@ -1,9 +1,10 @@
 import { execFile } from "node:child_process";
 import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import { files, languages, type Lang } from "../../../lib/data";
+import { problemAssetsPath } from "../../../lib/problem-assets";
 import type { LintDiagnostic } from "../../../lib/lsp-protocol";
 import { session } from "../../../lib/session";
 
@@ -80,7 +81,7 @@ function failedCheck(
 async function runLocalCheck(lang: Lang, source: string): Promise<CheckResult> {
   const dir = mkdtempSync(join(tmpdir(), "duck-check-"));
   try {
-    const starterDir = resolve(process.cwd(), `../public/wallet/v1/${lang}`);
+    const starterDir = problemAssetsPath("parking-lot", "v1", lang);
     cpSync(starterDir, dir, { recursive: true });
     writeFileSync(join(dir, files[lang]), source, "utf8");
 

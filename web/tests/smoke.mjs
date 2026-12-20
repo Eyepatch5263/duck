@@ -49,7 +49,7 @@ try {
   for (const [lang, name] of Object.entries({
     Java: "Solution.java",
     "C++": "solution.hpp",
-    "JavaScript": "Solution.js",
+    "TypeScript": "Solution.ts",
     Go: "solution.go",
     Python: "solution.py",
   })) {

@@ -1,11 +1,17 @@
 "use client";
+import dynamic from "next/dynamic";
 import { Brand } from "./brand";
-import SolutionEditor from "./solution-editor";
-import { useState, useEffect, useRef, useMemo } from "react";
+import MermaidDiagram from "./mermaid-diagram";
+const SolutionEditor = dynamic(() => import("./solution-editor"), {
+  ssr: false,
+  loading: () => <div className="editor-loading">Loading editor…</div>,
+});
+import { useState, useEffect, useRef, useMemo, type ReactNode } from "react";
 import { SignOutButton } from "./auth-buttons";
 import { useToast } from "./toast";
 import { mergeDiagnostics, type LintDiagnostic } from "../lib/lsp-protocol";
 import type { Submission } from "../lib/db";
+import type { EvaluationReport, PerformanceMetrics } from "../lib/runner";
 import type { LspStatus } from "./lsp-client";
 import {
   AlertCircle,
@@ -22,6 +28,11 @@ import {
   Play,
   Send,
   BookOpen,
+  Maximize2,
+  ZoomIn,
+  ZoomOut,
+  RotateCcw,
+  X,
 } from "lucide-react";
 import {
   catalog,
@@ -33,6 +44,79 @@ import {
   type Repo,
   type Lang,
 } from "../lib/data";
+
+function renderInlineMarkdown(text: string) {
+  return text.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((part, idx) => {
+    if (part.startsWith("`") && part.endsWith("`") && part.length >= 2) {
+      return <code key={idx}>{part.slice(1, -1)}</code>;
+    }
+    if (part.startsWith("**") && part.endsWith("**") && part.length >= 4) {
+      return <strong key={idx}>{part.slice(2, -2)}</strong>;
+    }
+    return part;
+  });
+}
+
+function renderSpecMarkdown(raw: string) {
+  const lines = raw.replace(/\r\n/g, "\n").trim().split("\n");
+  const nodes: ReactNode[] = [];
+  let listType: "ol" | "ul" | null = null;
+  let listItems: string[] = [];
+
+  const flushList = (keyBase: number) => {
+    if (!listType || listItems.length === 0) return;
+    const Tag = listType;
+    nodes.push(
+      <Tag key={`list-${keyBase}`}>
+        {listItems.map((item, j) => (
+          <li key={j}>{renderInlineMarkdown(item)}</li>
+        ))}
+      </Tag>,
+    );
+    listType = null;
+    listItems = [];
+  };
+
+  lines.forEach((rawLine, i) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      flushList(i);
+      return;
+    }
+    if (trimmed.startsWith("### ") || trimmed.startsWith("#### ")) {
+      flushList(i);
+      nodes.push(<h4 key={`h-${i}`}>{renderInlineMarkdown(trimmed.replace(/^#{3,4}\s+/, ""))}</h4>);
+      return;
+    }
+    if (trimmed.startsWith("## ")) {
+      flushList(i);
+      nodes.push(<h4 key={`h-${i}`}>{renderInlineMarkdown(trimmed.slice(3))}</h4>);
+      return;
+    }
+    if (trimmed.startsWith("# ")) {
+      flushList(i);
+      nodes.push(<h3 key={`h-${i}`}>{renderInlineMarkdown(trimmed.slice(2))}</h3>);
+      return;
+    }
+    const olMatch = trimmed.match(/^\d+\.\s+(.*)$/);
+    if (olMatch) {
+      if (listType === "ul") flushList(i);
+      listType = "ol";
+      listItems.push(olMatch[1]);
+      return;
+    }
+    if (trimmed.startsWith("- ") || trimmed.startsWith("* ")) {
+      if (listType === "ol") flushList(i);
+      listType = "ul";
+      listItems.push(trimmed.slice(2));
+      return;
+    }
+    flushList(i);
+    nodes.push(<p key={`p-${i}`}>{renderInlineMarkdown(trimmed)}</p>);
+  });
+  flushList(lines.length);
+  return nodes;
+}
 
 export default function Dashboard({
   view,
@@ -64,6 +148,38 @@ export default function Dashboard({
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
   const [openSubmissionId, setOpenSubmissionId] = useState<string | null>(null);
+  const [diagramOpen, setDiagramOpen] = useState(false);
+  const [diagramZoom, setDiagramZoom] = useState(1);
+  const umlBodyRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!diagramOpen) {
+      setDiagramZoom(1);
+      return;
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setDiagramOpen(false);
+      else if (e.key === "+" || e.key === "=")
+        setDiagramZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)));
+      else if (e.key === "-")
+        setDiagramZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)));
+      else if (e.key === "0") setDiagramZoom(1);
+    }
+    const el = umlBodyRef.current;
+    function onWheel(e: WheelEvent) {
+      e.preventDefault();
+      setDiagramZoom((z) =>
+        e.deltaY < 0
+          ? Math.min(3, +(z + 0.15).toFixed(2))
+          : Math.max(0.5, +(z - 0.15).toFixed(2)),
+      );
+    }
+    document.addEventListener("keydown", onKey);
+    el?.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      el?.removeEventListener("wheel", onWheel);
+    };
+  }, [diagramOpen]);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -94,6 +210,8 @@ export default function Dashboard({
   const [selected, select] = useState("");
   const [branch, setBranch] = useState("main");
   const [source, setSource] = useState("");
+  const [mainFile, setMainFile] = useState(files[lang]);
+  const [editedFiles, setEditedFiles] = useState<Record<string, string>>({});
   const [draftState, setDraftState] = useState<
     "loading" | "saved" | "unsaved" | "error"
   >("loading");
@@ -132,6 +250,8 @@ export default function Dashboard({
     passed?: number;
     failed?: number;
     failedIds?: string[];
+    metrics?: PerformanceMetrics;
+    report?: EvaluationReport;
     id?: string;
     ok?: boolean;
   } | null>(null);
@@ -150,15 +270,14 @@ export default function Dashboard({
   const problem = catalog.find((p) => p.id === id);
   const run = runs.find((r) => r.id === id);
   const detail = run && JSON.parse(run.details);
-  const accepted = runs.filter((r) => r.status === "ACCEPTED");
-  const status = (key: string) =>
-    key !== "wallet"
-      ? "Brief only"
-      : accepted.length
-        ? "Accepted"
-        : runs.length
-          ? "Attempted"
-          : "Ready";
+  const status = (key: string) => {
+    const pRuns = runs.filter((r) => r.problem === key);
+    const pSubs = submissions.filter((s) => s.problem === key);
+    if (pSubs.some((s) => s.verdict === "ACCEPTED") || pRuns.some((r) => r.status === "ACCEPTED"))
+      return "Accepted";
+    if (pSubs.length || pRuns.length) return "Attempted";
+    return "Ready";
+  };
   const shown = catalog.filter(
     (p) =>
       (!level || level === p.level) &&
@@ -169,22 +288,28 @@ export default function Dashboard({
         .includes(search.toLowerCase()),
   );
   useEffect(() => {
-    if (view !== "problem" || id !== "wallet") return;
+    if (view !== "problem" || !problem) return;
     let alive = true;
     setDraftState("loading");
     setSource("");
+    setConsoleResult(null);
     (async () => {
       try {
         const [draftResponse, starterResponse] = await Promise.all([
-          fetch(`/api/draft?problem=wallet&version=1&lang=${lang}`, {
-            cache: "no-store",
-          }),
-          fetch(`/api/starter-source/${lang}`, { cache: "no-store" }),
+          fetch(
+            `/api/draft?problem=${encodeURIComponent(problem.id)}&version=1&lang=${lang}`,
+            { cache: "no-store" },
+          ),
+          fetch(
+            `/api/starter-source/${lang}?problem=${encodeURIComponent(problem.id)}`,
+            { cache: "no-store" },
+          ),
         ]);
         if (!starterResponse.ok) throw new Error("Starter could not be loaded");
         const starter = await starterResponse.json();
         const saved = draftResponse.ok ? await draftResponse.json() : null;
         if (!alive) return;
+        setMainFile(starter.filename || files[lang]);
         setSource(saved?.draft?.source ?? starter.source);
         setDraftState(saved?.draft ? "saved" : "unsaved");
       } catch {
@@ -195,6 +320,10 @@ export default function Dashboard({
       alive = false;
     };
   }, [view, id, lang]);
+  useEffect(() => {
+    setEditedFiles({});
+  }, [problem?.id, lang]);
+
   async function runSampleTests() {
     setRunning(true);
     setError("");
@@ -203,7 +332,12 @@ export default function Dashboard({
       const response = await fetch("/api/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, source }),
+        body: JSON.stringify({
+          problem: problem?.id ?? "wallet",
+          lang,
+          source,
+          files: { ...editedFiles, [mainFile]: source },
+        }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -228,7 +362,12 @@ export default function Dashboard({
       const response = await fetch("/api/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, source }),
+        body: JSON.stringify({
+          problem: problem?.id ?? "wallet",
+          lang,
+          source,
+          files: { ...editedFiles, [mainFile]: source },
+        }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -254,8 +393,13 @@ export default function Dashboard({
     try {
       const response = await fetch("/api/publish", {
         method: "POST",
-        headers: { "Content-Type": "app lication/json" },
-        body: JSON.stringify({ problem: "wallet", version: "1", lang, source }),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          problem: problem?.id ?? "wallet",
+          version: "1",
+          lang,
+          source,
+        }),
       });
       const result = await response.json();
       if (!response.ok)
@@ -350,7 +494,7 @@ export default function Dashboard({
     ) : (
       <article>
         No activity yet.{" "}
-        <a href="/app/problem/wallet">Start Digital Wallet →</a>
+        <a href="/app/problem/parking-lot">Start Parking Lot →</a>
       </article>
     );
   const repo = link?.fullname ?? "YOUR-USERNAME/YOUR-REPOSITORY";
@@ -367,7 +511,7 @@ export default function Dashboard({
     "git push origin " + (link?.branch ?? "main"),
   ].join("\n");
   useEffect(() => {
-    if (view !== "problem" || id !== "wallet") return;
+    if (view !== "problem" || !problem) return;
     let alive = true;
     async function pingCompiler() {
       try {
@@ -525,7 +669,7 @@ export default function Dashboard({
             {shown.map((p) => (
               <a
                 key={p.id}
-                className={"card " + (p.id === "wallet" ? "featured" : "")}
+                className={"card " + (p.id === "parking-lot" ? "featured" : "")}
                 href={"/app/problem/" + p.id}
               >
                 <div className="card-topline">
@@ -536,11 +680,9 @@ export default function Dashboard({
                 </div>
                 <div className="card-title-row">
                   <h3>{p.title}</h3>
-                  {p.id === "wallet" && (
-                    <span className="runnable-pill">
-                      <Play /> RUNNABLE
-                    </span>
-                  )}
+                  <span className="runnable-pill">
+                    <Play /> RUNNABLE
+                  </span>
                 </div>
                 <p>{p.summary}</p>
                 <div className="card-footer">
@@ -561,38 +703,17 @@ export default function Dashboard({
           <a className="back" href="/app">
             <ArrowLeft /> All problems
           </a>
-          {problem.id !== "wallet" && (
-            <>
-              <h1>{problem.title}</h1>
-              <p>
-                {problem.level} · {problem.tag} · {status(problem.id)}
-              </p>
-            </>
-          )}
-          {problem.id !== "wallet" ? (
-            <article>
-              <small>Design brief · v1</small>
-              <h2>Your task</h2>
-              <p>{problem.spec}</p>
-              <p>
-                Self-guided practice. Starter files and judging are unavailable
-                for this brief.
-              </p>
-            </article>
-          ) : (
+          {true && (
             <>
               <section className="problem-intro">
                 <div>
                   <div className="eyebrow">
-                    PROBLEM 01 <span>/</span> TRANSACTIONS
+                    PROBLEM {String(catalog.indexOf(problem) + 1).padStart(2, "0")} <span>/</span> {problem.tag.toUpperCase()}
                   </div>
-                  <h1>Digital Wallet</h1>
-                  <p>
-                    Design a wallet that preserves balances and history when a
-                    transaction fails.
-                  </p>
+                  <h1>{problem.title}</h1>
+                  <p>{problem.summary}</p>
                 </div>
-                <span className="level Medium">MEDIUM</span>
+                <span className={"level " + problem.level}>{problem.level.toUpperCase()}</span>
               </section>
               <section className="editor-layout">
                 <div className="editor-card">
@@ -642,8 +763,14 @@ export default function Dashboard({
                     </div>
                   ) : (
                     <SolutionEditor
+                      problem={problem.id}
                       lang={lang}
                       value={source}
+                      editedFiles={editedFiles}
+                      onFileChange={(file, content) => {
+                        setEditedFiles((prev) => ({ ...prev, [file]: content }));
+                        setDraftState("unsaved");
+                      }}
                       onChange={(value) => {
                         setSource(value);
                         setDraftState("unsaved");
@@ -653,7 +780,7 @@ export default function Dashboard({
                         setCompilerDiagnostics(null);
                         setCheckEngine("");
                       }}
-                      filename={files[lang]}
+                      filename={mainFile}
                       onDiagnostics={setLspDiagnostics}
                       onLspStatus={(status, message) => {
                         setLspStatus(status);
@@ -803,7 +930,7 @@ export default function Dashboard({
                           {running
                             ? "Running public sample tests in the isolated sandbox…"
                             : submitting
-                              ? "Evaluating the full 13-scenario suite…"
+                              ? "Evaluating the full deterministic suite…"
                               : consoleResult?.mode === "submit"
                                 ? "Full suite result"
                                 : "Sample run result"}
@@ -849,6 +976,84 @@ export default function Dashboard({
                           <code>{consoleResult.failedIds.join(", ")}</code>
                         </div>
                       ) : null}
+                      {consoleResult?.report && (
+                        <div className="eval-report">
+                          <div className="eval-report-head">
+                            <span>Deterministic Evaluation Report</span>
+                            <strong>
+                              {consoleResult.report.overallScore}/100 · Grade{" "}
+                              {consoleResult.report.grade}
+                            </strong>
+                          </div>
+                          <div className="eval-layers">
+                            {consoleResult.report.layers.map((layer) => (
+                              <div
+                                key={layer.id}
+                                className={`eval-layer ${layer.passed ? "pass" : "fail"}`}
+                              >
+                                <div className="eval-layer-top">
+                                  <span>{layer.label}</span>
+                                  {layer.maxScore > 0 ? (
+                                    <strong>
+                                      {layer.score}/{layer.maxScore}
+                                    </strong>
+                                  ) : (
+                                    <strong>{layer.passed ? "OK" : "FAIL"}</strong>
+                                  )}
+                                </div>
+                                <small>{layer.summary}</small>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                      {consoleResult?.metrics && (
+                        <div className="perf-report">
+                          <div className="perf-grid">
+                            <div className="perf-metric">
+                              <span>Compile</span>
+                              <strong>{consoleResult.metrics.compileMs}ms</strong>
+                            </div>
+                            <div className="perf-metric">
+                              <span>Execute</span>
+                              <strong>{consoleResult.metrics.execMs}ms</strong>
+                            </div>
+                            <div className="perf-metric">
+                              <span>Peak Memory</span>
+                              <strong>
+                                {consoleResult.metrics.peakMemoryKb >= 1024
+                                  ? `${(consoleResult.metrics.peakMemoryKb / 1024).toFixed(1)} MB`
+                                  : `${consoleResult.metrics.peakMemoryKb} KB`}
+                              </strong>
+                            </div>
+                            {typeof consoleResult.metrics.operationCount === "number" && (
+                              <div className="perf-metric">
+                                <span>Operations</span>
+                                <strong>{consoleResult.metrics.operationCount.toLocaleString()}</strong>
+                              </div>
+                            )}
+                            {typeof consoleResult.metrics.opsPerSec === "number" && consoleResult.metrics.opsPerSec > 0 && (
+                              <div className="perf-metric">
+                                <span>Throughput</span>
+                                <strong>{consoleResult.metrics.opsPerSec.toLocaleString()} ops/s</strong>
+                              </div>
+                            )}
+                          </div>
+                          {consoleResult.metrics.scenarios && consoleResult.metrics.scenarios.length > 0 && (
+                            <div className="perf-scenarios">
+                              {consoleResult.metrics.scenarios.map((sc) => (
+                                <span
+                                  key={sc.id}
+                                  className={`perf-chip ${sc.status === "PASSED" ? "pass" : "fail"} ${sc.category === "performance" ? "stress" : ""}`}
+                                  title={`${sc.category} · ${sc.ops} ops`}
+                                >
+                                  {sc.id} · {sc.ops} ops
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -857,38 +1062,33 @@ export default function Dashboard({
                     <small>
                       <BookOpen /> PROBLEM STATEMENT · V1
                     </small>
-                    <h3>Digital Wallet</h3>
+                    <h3>{problem.title}</h3>
                     <p>{problem.spec}</p>
                     <details>
                       <summary>Full requirements</summary>
                       <div className="spec">
-                        {("Each instance" + spec)
-                          .trim()
-                          .split("\n\n")
-                          .map((block, i) => (
-                            <div key={i}>
-                              {block
-                                .split(/\n(?=- |[1-5]\.)/)
-                                .map((line, j) => (
-                                  <p key={j}>
-                                    {line
-                                      .replace(/^- /, "")
-                                      .split(
-                                        /(\[W[1-6]\]|[A-Z_]{4,}|[a-z]+\([^)]*\))/,
-                                      )
-                                      .map((part, k) =>
-                                        k % 2 ? (
-                                          <code key={k}>{part}</code>
-                                        ) : (
-                                          part
-                                        ),
-                                      )}
-                                  </p>
-                                ))}
-                            </div>
-                          ))}
+                        {renderSpecMarkdown(spec || problem.spec)}
                       </div>
                     </details>
+                  </article>
+                  <article>
+                    <small>
+                      <Maximize2 /> UML CLASS DIAGRAM
+                    </small>
+                    <button
+                      type="button"
+                      className="uml-preview-btn"
+                      onClick={() => setDiagramOpen(true)}
+                    >
+                      <MermaidDiagram
+                        problemId={problem.id}
+                        title={problem.title}
+                        className="uml-preview-canvas"
+                      />
+                      <span className="uml-expand-pill">
+                        <Maximize2 /> Click to expand
+                      </span>
+                    </button>
                   </article>
                   <article>
                     <small>
@@ -901,12 +1101,12 @@ export default function Dashboard({
                     <a
                       className="btn quiet full-width"
                       download
-                      href={`/api/starter/${lang}`}
+                      href={`/api/starter/${lang}?problem=${encodeURIComponent(problem.id)}`}
                     >
                       <Download /> Download {languages[lang]} folder
                     </a>
                     <p>
-                      <code>digital-wallet-{lang}.zip</code>
+                      <code>{problem.id}-{lang}.zip</code>
                     </p>
                   </article>
                   <article className="panel">
@@ -952,7 +1152,7 @@ export default function Dashboard({
                           target="_blank"
                           rel="noreferrer"
                         >
-                          Install GitHub App ↗
+                          Install GitHub App
                         </a>
                         <button
                           disabled={busy}
@@ -1097,6 +1297,85 @@ export default function Dashboard({
           )}
         </>
       )}
+      {diagramOpen && problem && (
+        <div
+          className="uml-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${problem.title} UML Class Diagram`}
+          onClick={() => setDiagramOpen(false)}
+        >
+          <div className="uml-modal-inner" onClick={(e) => e.stopPropagation()}>
+            <div className="uml-modal-head">
+              <span>{problem.title} · UML Class Diagram</span>
+              <div className="uml-zoom-controls">
+                <button
+                  type="button"
+                  className="uml-zoom-btn"
+                  aria-label="Zoom out"
+                  title="Zoom out (-)"
+                  onClick={() =>
+                    setDiagramZoom((z) => Math.max(0.5, +(z - 0.25).toFixed(2)))
+                  }
+                >
+                  <ZoomOut />
+                </button>
+                <button
+                  type="button"
+                  className="uml-zoom-label"
+                  title="Reset zoom (0)"
+                  onClick={() => setDiagramZoom(1)}
+                >
+                  {Math.round(diagramZoom * 100)}%
+                </button>
+                <button
+                  type="button"
+                  className="uml-zoom-btn"
+                  aria-label="Zoom in"
+                  title="Zoom in (+)"
+                  onClick={() =>
+                    setDiagramZoom((z) => Math.min(3, +(z + 0.25).toFixed(2)))
+                  }
+                >
+                  <ZoomIn />
+                </button>
+                <button
+                  type="button"
+                  className="uml-zoom-btn"
+                  aria-label="Reset zoom"
+                  title="Reset zoom (0)"
+                  onClick={() => setDiagramZoom(1)}
+                >
+                  <RotateCcw />
+                </button>
+                <button
+                  type="button"
+                  className="uml-modal-close"
+                  aria-label="Close diagram"
+                  onClick={() => setDiagramOpen(false)}
+                >
+                  <X />
+                </button>
+              </div>
+            </div>
+            <div className="uml-modal-body" ref={umlBodyRef}>
+              <div
+                className="uml-zoom-stage"
+                style={{
+                  width: `${diagramZoom * 100}%`,
+                  height: `${diagramZoom * 100}%`,
+                }}
+              >
+                <MermaidDiagram
+                  problemId={problem.id}
+                  title={problem.title}
+                  className="uml-modal-canvas"
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       {view === "profile" && (
         <>
           <small>Profile / GitHub</small>
@@ -1201,7 +1480,7 @@ export default function Dashboard({
           ) : (
             <article>
               No submissions yet.{" "}
-              <a href="/app/problem/wallet">Submit Digital Wallet →</a>
+              <a href="/app/problem/parking-lot">Submit Parking Lot →</a>
             </article>
           )}
         </>
@@ -1271,8 +1550,8 @@ export default function Dashboard({
               </>
             )}
           </article>
-          <a className="btn" href="/app/problem/wallet">
-            Return to wallet <ArrowRight />
+          <a className="btn" href="/app/problem/parking-lot">
+            Return to problems <ArrowRight />
           </a>
         </>
       )}

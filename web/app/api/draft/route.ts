@@ -1,5 +1,5 @@
 import { db } from "../../../lib/db";
-import { languages, type Lang } from "../../../lib/data";
+import { isProblem, languages, type Lang } from "../../../lib/data";
 import { session } from "../../../lib/session";
 
 function validOrigin(request: Request) {
@@ -18,7 +18,7 @@ function validKey(
   lang: string | null,
 ): lang is Lang {
   return (
-    problem === "wallet" &&
+    isProblem(problem) &&
     version === "1" &&
     Boolean(lang && Object.prototype.hasOwnProperty.call(languages, lang))
   );

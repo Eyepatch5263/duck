@@ -1,0 +1,6 @@
+{
+  "problem": "snake-and-ladder",
+  "version": "1.0.0",
+  "package": "snakeandladdergame",
+  "mainClass": "Game"
+}

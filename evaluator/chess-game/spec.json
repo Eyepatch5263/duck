@@ -1,0 +1,6 @@
+{
+  "problem": "chess-game",
+  "version": "1.0.0",
+  "package": "chessgame",
+  "mainClass": "ChessGame"
+}

@@ -1,0 +1,6 @@
+{
+  "problem": "lru-cache",
+  "version": "1.0.0",
+  "package": "lrucache",
+  "mainClass": "LRUCache"
+}

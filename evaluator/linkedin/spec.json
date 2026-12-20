@@ -1,0 +1,6 @@
+{
+  "problem": "linkedin",
+  "version": "1.0.0",
+  "package": "linkedin",
+  "mainClass": "LinkedInSystem"
+}

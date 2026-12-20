@@ -41,7 +41,7 @@ services:
       PORT: "3000"
       RUNNER_JAVA_URL: "http://runner-java:4000"
       RUNNER_CPP_URL: "http://runner-cpp:4000"
-      RUNNER_JAVASCRIPT_URL: "http://runner-javascript:4000"
+      RUNNER_TYPESCRIPT_URL: "http://runner-typescript:4000"
       RUNNER_PYTHON_URL: "http://runner-python:4000"
       RUNNER_GO_URL: "http://runner-go:4000"
       RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
@@ -50,7 +50,7 @@ services:
         condition: service_healthy
       runner-cpp:
         condition: service_healthy
-      runner-javascript:
+      runner-typescript:
         condition: service_healthy
       runner-python:
         condition: service_healthy
@@ -86,15 +86,15 @@ services:
       RUNNER_LANG: "cpp"
       RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
 
-  runner-javascript:
+  runner-typescript:
     <<: *runner-base
     build:
       context: .
-      dockerfile: runner/Dockerfile.javascript
-    image: duck-runner-javascript
+      dockerfile: runner/Dockerfile.typescript
+    image: duck-runner-typescript
     environment:
       PORT: "4000"
-      RUNNER_LANG: "javascript"
+      RUNNER_LANG: "typescript"
       RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
 
   runner-python:

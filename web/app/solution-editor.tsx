@@ -2,16 +2,25 @@
 
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState } from "react";
-import { FileCode2, FileText, FolderOpen, Lock, PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronRight,
+  FileCode2,
+  FileText,
+  Folder,
+  FolderOpen,
+  Lock,
+  PanelLeftClose,
+  PanelLeftOpen,
+} from "lucide-react";
 import type { Monaco } from "@monaco-editor/react";
 import type { editor } from "monaco-editor";
 import type { Lang } from "../lib/data";
 import type { LintDiagnostic } from "../lib/lsp-protocol";
-import {
-  connectLspSession,
-  type LspConnection,
-  type LspSessionPayload,
-  type LspStatus,
+import type {
+  LspConnection,
+  LspSessionPayload,
+  LspStatus,
 } from "./lsp-client";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
@@ -22,7 +31,7 @@ const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
 const languageIds: Record<Lang, string> = {
   java: "java",
   cpp: "cpp",
-  javascript: "javascript",
+  typescript: "typescript",
   python: "python",
   go: "go",
 };
@@ -30,7 +39,7 @@ const languageIds: Record<Lang, string> = {
 const displayNames: Record<Lang, string> = {
   java: "Java",
   cpp: "C++",
-  javascript: "JavaScript",
+  typescript: "TypeScript",
   python: "Python",
   go: "Go",
 };
@@ -39,6 +48,7 @@ function monacoLanguageForFile(file: string, fallback: string) {
   if (file.endsWith(".java")) return "java";
   if (file.endsWith(".hpp") || file.endsWith(".cpp") || file.endsWith(".h"))
     return "cpp";
+  if (file.endsWith(".ts") || file.endsWith(".mts")) return "typescript";
   if (file.endsWith(".js") || file.endsWith(".mjs")) return "javascript";
   if (file.endsWith(".json")) return "json";
   if (file.endsWith(".py")) return "python";
@@ -184,17 +194,74 @@ function markerSeverity(
   }
 }
 
+type FileTreeNode =
+  | { kind: "dir"; name: string; path: string; children: FileTreeNode[] }
+  | { kind: "file"; name: string; path: string; editable: boolean };
+
+function buildFileTree(entries: ProjectFileEntry[]): FileTreeNode[] {
+  const root: FileTreeNode[] = [];
+  const dirMap = new Map<string, Extract<FileTreeNode, { kind: "dir" }>>();
+
+  function ensureDir(parts: string[]): FileTreeNode[] {
+    let list = root;
+    let acc = "";
+    for (const part of parts) {
+      acc = acc ? `${acc}/${part}` : part;
+      let dir = dirMap.get(acc);
+      if (!dir) {
+        dir = { kind: "dir", name: part, path: acc, children: [] };
+        dirMap.set(acc, dir);
+        list.push(dir);
+      }
+      list = dir.children;
+    }
+    return list;
+  }
+
+  for (const entry of entries) {
+    const parts = entry.name.split("/");
+    const fileName = parts.pop()!;
+    const targetList = parts.length > 0 ? ensureDir(parts) : root;
+    targetList.push({
+      kind: "file",
+      name: fileName,
+      path: entry.name,
+      editable: entry.editable,
+    });
+  }
+
+  function sortNodes(nodes: FileTreeNode[]): void {
+    nodes.sort((a, b) => {
+      if (a.kind !== b.kind) return a.kind === "dir" ? -1 : 1;
+      if (a.name === "README.md") return 1;
+      if (b.name === "README.md") return -1;
+      return a.name.localeCompare(b.name);
+    });
+    for (const n of nodes) {
+      if (n.kind === "dir") sortNodes(n.children);
+    }
+  }
+  sortNodes(root);
+  return root;
+}
+
 export default function SolutionEditor({
+  problem = "wallet",
   lang,
   value,
   onChange,
+  editedFiles = {},
+  onFileChange,
   filename,
   onDiagnostics,
   onLspStatus,
 }: {
+  problem?: string;
   lang: Lang;
   value: string;
   onChange: (value: string) => void;
+  editedFiles?: Record<string, string>;
+  onFileChange?: (file: string, value: string) => void;
   filename: string;
   onDiagnostics: (diagnostics: LintDiagnostic[]) => void;
   onLspStatus: (status: LspStatus, message?: string) => void;
@@ -202,30 +269,39 @@ export default function SolutionEditor({
   const [documentUri, setDocumentUri] = useState("");
   const [theme, setTheme] = useState<EditorThemeId>("duck-light");
   const [explorerOpen, setExplorerOpen] = useState(true);
-  const [projectFolder, setProjectFolder] = useState(`digital-wallet-${lang}`);
+  const [projectFolder, setProjectFolder] = useState(`${problem}-${lang}`);
   const [projectFiles, setProjectFiles] = useState<ProjectFileEntry[]>([
     { name: filename, editable: true },
   ]);
   const [activeFile, setActiveFile] = useState(filename);
+  const [collapsedDirs, setCollapsedDirs] = useState<Record<string, boolean>>({});
   const [readonlyContent, setReadonlyContent] = useState("");
   const [loadingFile, setLoadingFile] = useState(false);
   const fileCacheRef = useRef<Record<string, string>>({});
 
   const isEditingSolution = activeFile === filename;
+  const activeEntry = projectFiles.find((f) => f.name === activeFile);
+  const isActiveEditable = isEditingSolution || Boolean(activeEntry?.editable);
+  const activeValue = isEditingSolution
+    ? value
+    : activeFile in editedFiles
+      ? editedFiles[activeFile]
+      : readonlyContent;
 
   useEffect(() => {
     let alive = true;
     setActiveFile(filename);
     setReadonlyContent("");
-    setProjectFolder(`digital-wallet-${lang}`);
+    setProjectFolder(`${problem}-${lang}`);
     setProjectFiles([{ name: filename, editable: true }]);
-    fetch(`/api/project-file?lang=${encodeURIComponent(lang)}`, {
-      cache: "no-store",
-    })
+    fetch(
+      `/api/project-file?problem=${encodeURIComponent(problem)}&lang=${encodeURIComponent(lang)}`,
+      { cache: "no-store" },
+    )
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!alive || !data?.files) return;
-        setProjectFolder(data.folder || `digital-wallet-${lang}`);
+        setProjectFolder(data.folder || `${problem}-${lang}`);
         setProjectFiles(data.files);
       })
       .catch(() => {
@@ -234,7 +310,7 @@ export default function SolutionEditor({
     return () => {
       alive = false;
     };
-  }, [lang, filename]);
+  }, [problem, lang, filename]);
 
   async function openProjectFile(name: string) {
     if (name === filename) {
@@ -242,7 +318,7 @@ export default function SolutionEditor({
       setTimeout(() => setMarkers(diagnosticsRef.current), 0);
       return;
     }
-    const cacheKey = `${lang}:${name}`;
+    const cacheKey = `${problem}:${lang}:${name}`;
     if (cacheKey in fileCacheRef.current) {
       setReadonlyContent(fileCacheRef.current[cacheKey]);
       setActiveFile(name);
@@ -251,7 +327,7 @@ export default function SolutionEditor({
     setLoadingFile(true);
     try {
       const res = await fetch(
-        `/api/project-file?lang=${encodeURIComponent(lang)}&file=${encodeURIComponent(name)}`,
+        `/api/project-file?problem=${encodeURIComponent(problem)}&lang=${encodeURIComponent(lang)}&file=${encodeURIComponent(name)}`,
         { cache: "no-store" },
       );
       if (!res.ok) return;
@@ -335,7 +411,7 @@ export default function SolutionEditor({
         const response = await fetch("/api/lsp/session", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ lang, source: sourceRef.current }),
+          body: JSON.stringify({ problem, lang, source: sourceRef.current }),
         });
         const result = (await response.json()) as
           | LspSessionPayload
@@ -353,6 +429,7 @@ export default function SolutionEditor({
           return;
         }
         setDocumentUri(result.documentUri);
+        const { connectLspSession } = await import("./lsp-client");
         connection = await connectLspSession(result, sourceRef.current, {
           onDiagnostics: setMarkers,
           onStatus: updateStatus,
@@ -388,9 +465,9 @@ export default function SolutionEditor({
       if (connectionRef.current === connection) connectionRef.current = null;
       if (sessionId) void closeSession(sessionId);
     };
-    // The editor session is intentionally recreated only when the language/file changes.
+    // The editor session is intentionally recreated only when the problem/language/file changes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lang, filename]);
+  }, [problem, lang, filename]);
 
   useEffect(() => {
     connectionRef.current?.change(value);
@@ -425,7 +502,7 @@ export default function SolutionEditor({
         </button>
         <span className="file-dot" />
         <span>{activeFile}</span>
-        {isEditingSolution ? (
+        {isActiveEditable ? (
           <span className="editor-language">{displayNames[lang]}</span>
         ) : (
           <span className="readonly-pill">
@@ -453,35 +530,64 @@ export default function SolutionEditor({
               <span>{projectFolder}/</span>
             </div>
             <div className="file-explorer-list">
-              {projectFiles.map((entry) => {
-                const isActive = activeFile === entry.name;
-                const isDoc =
-                  entry.name.endsWith(".md") ||
-                  entry.name.endsWith(".txt") ||
-                  entry.name.endsWith(".mod") ||
-                  entry.name.endsWith(".csproj");
-                return (
-                  <button
-                    key={entry.name}
-                    type="button"
-                    className={`file-tree-item${isActive ? " active" : ""}${entry.editable ? " editable" : ""}`}
-                    onClick={() => openProjectFile(entry.name)}
-                    title={
-                      entry.editable
-                        ? `${entry.name} (editable)`
-                        : `${entry.name} (read-only)`
+              {(() => {
+                const renderNodes = (nodes: FileTreeNode[], depth = 0): React.ReactNode =>
+                  nodes.map((node) => {
+                    if (node.kind === "dir") {
+                      const open = !collapsedDirs[node.path];
+                      return (
+                        <div key={node.path} className="file-tree-group">
+                          <button
+                            type="button"
+                            className="file-tree-dir"
+                            style={{ paddingLeft: 7 + depth * 12 }}
+                            onClick={() =>
+                              setCollapsedDirs((prev) => ({
+                                ...prev,
+                                [node.path]: open,
+                              }))
+                            }
+                            title={node.path}
+                          >
+                            {open ? <ChevronDown className="file-tree-chev" /> : <ChevronRight className="file-tree-chev" />}
+                            {open ? <FolderOpen /> : <Folder />}
+                            <span className="file-tree-name">{node.name}</span>
+                          </button>
+                          {open && renderNodes(node.children, depth + 1)}
+                        </div>
+                      );
                     }
-                  >
-                    {isDoc ? <FileText /> : <FileCode2 />}
-                    <span className="file-tree-name">{entry.name}</span>
-                    {entry.editable ? (
-                      <i className="file-tree-dot" aria-hidden="true" />
-                    ) : (
-                      <Lock className="file-tree-lock" aria-hidden="true" />
-                    )}
-                  </button>
-                );
-              })}
+                    const isActive = activeFile === node.path;
+                    const isDoc =
+                      node.name.endsWith(".md") ||
+                      node.name.endsWith(".txt") ||
+                      node.name.endsWith(".mod") ||
+                      node.name.endsWith(".csproj");
+                    return (
+                      <button
+                        key={node.path}
+                        type="button"
+                        className={`file-tree-item${isActive ? " active" : ""}${node.editable ? " editable" : ""}`}
+                        style={{ paddingLeft: 11 + depth * 12 }}
+                        onClick={() => openProjectFile(node.path)}
+                        title={
+                          node.editable
+                            ? `${node.path} (editable)`
+                            : `${node.path} (read-only)`
+                        }
+                      >
+                        {isDoc ? <FileText /> : <FileCode2 />}
+                        <span className="file-tree-name">{node.name}</span>
+                        {node.editable ? (
+                          <i className="file-tree-dot" aria-hidden="true" />
+                        ) : (
+                          <Lock className="file-tree-lock" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  });
+                return renderNodes(buildFileTree(projectFiles));
+              })()}
             </div>
           </aside>
         )}
@@ -500,7 +606,7 @@ export default function SolutionEditor({
                   ? languageIds[lang]
                   : monacoLanguageForFile(activeFile, languageIds[lang])
               }
-              value={isEditingSolution ? value : readonlyContent}
+              value={activeValue}
               height="500px"
               theme={theme}
               className="solution-monaco"
@@ -508,7 +614,7 @@ export default function SolutionEditor({
               options={{
                 automaticLayout: true,
                 ariaLabel: activeFile,
-                readOnly: !isEditingSolution,
+                readOnly: !isActiveEditable,
                 bracketPairColorization: { enabled: true },
                 cursorBlinking: "smooth",
                 fontFamily: '"JetBrains Mono", monospace',
@@ -531,6 +637,7 @@ export default function SolutionEditor({
               }}
               onChange={(nextValue) => {
                 if (isEditingSolution) onChange(nextValue ?? "");
+                else if (isActiveEditable) onFileChange?.(activeFile, nextValue ?? "");
               }}
             />
           )}

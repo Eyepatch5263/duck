@@ -7,6 +7,7 @@ import {
 } from "../../../lib/auth-config";
 import { currentAuthSession, session } from "../../../lib/session";
 import { catalog } from "../../../lib/data";
+import { problemAssetsPath } from "../../../lib/problem-assets";
 import Dashboard from "../../dashboard";
 import { LinkGitHubButton, SignOutButton } from "../../auth-buttons";
 import { Brand } from "../../brand";
@@ -73,11 +74,11 @@ export default async function Page({
         image: who.image,
         slug: process.env.GITHUB_APP_SLUG ?? "",
         spec:
-          id === "wallet"
+          id && catalog.some((item) => item.id === id)
             ? readFileSync(
-                process.cwd() + "/../public/wallet/v1/README.md",
+                problemAssetsPath(id, "v1", "README.md"),
                 "utf8",
-              ).split("Each instance")[1]
+              )
             : "",
       }}
     />

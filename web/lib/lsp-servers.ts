@@ -84,7 +84,7 @@ export function commandForLanguage(lang: Lang, workspacePath: string): LspComman
       args: ["--stdio"],
     };
   }
-  if (lang === "javascript") {
+  if (lang === "typescript") {
     return {
       ...common,
       command:

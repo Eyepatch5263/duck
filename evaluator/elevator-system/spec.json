@@ -1,0 +1,6 @@
+{
+  "problem": "elevator-system",
+  "version": "1.0.0",
+  "package": "elevatorsystem",
+  "mainClass": "ElevatorSystem"
+}

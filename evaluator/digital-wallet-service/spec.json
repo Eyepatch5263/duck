@@ -1,0 +1,6 @@
+{
+  "problem": "digital-wallet-service",
+  "version": "1.0.0",
+  "package": "digitalwalletservice",
+  "mainClass": "Account"
+}

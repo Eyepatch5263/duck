@@ -1,5 +1,5 @@
 import { db, demo } from "../../../lib/db";
-import { languages, type Lang } from "../../../lib/data";
+import { isProblem, languages, type Lang } from "../../../lib/data";
 import {
   bind,
   choices,
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
     const body = await request.json();
     const lang = body.lang as Lang;
     if (
-      body.problem !== "wallet" ||
+      !isProblem(body.problem) ||
       body.version !== "1" ||
       !Object.hasOwn(languages, lang) ||
       typeof body.source !== "string" ||
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       return Response.json({ error: "Invalid submission" }, { status: 400 });
     }
 
-    await db().saveDraft(who.user, "wallet", "1", lang, body.source);
+    await db().saveDraft(who.user, body.problem, "1", lang, body.source);
 
     if (process.env.GITHUB_SUBMISSIONS_REPO) {
       const commit = await publishToCentralRepo(who, lang, body.source);

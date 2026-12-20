@@ -1,0 +1,6 @@
+{
+  "problem": "traffic-signal",
+  "version": "1.0.0",
+  "package": "trafficsignalsystem",
+  "mainClass": "TrafficSignalSystem"
+}

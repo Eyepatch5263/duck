@@ -1,0 +1,6 @@
+{
+  "problem": "ride-sharing-service",
+  "version": "1.0.0",
+  "package": "ridesharingservice",
+  "mainClass": "RideSharingService"
+}

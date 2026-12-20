@@ -1,0 +1,6 @@
+{
+  "problem": "movie-ticket-booking-system",
+  "version": "1.0.0",
+  "package": "movieticketbookingsystem",
+  "mainClass": "BookingManager"
+}

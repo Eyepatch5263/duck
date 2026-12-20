@@ -1,0 +1,6 @@
+{
+  "problem": "online-auction-system",
+  "version": "1.0.0",
+  "package": "onlineauctionsystem",
+  "mainClass": "AuctionService"
+}

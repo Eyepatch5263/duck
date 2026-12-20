@@ -1,0 +1,6 @@
+{
+  "problem": "coffee-vending-machine",
+  "version": "1.0.0",
+  "package": "coffeevendingmachine",
+  "mainClass": "CoffeeVendingMachine"
+}

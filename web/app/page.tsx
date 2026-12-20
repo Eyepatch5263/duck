@@ -44,44 +44,44 @@ export default async function Landing() {
     <GitHubSignInButton className="ed-btn ed-btn-sm" label="Sign in" />
   );
 
-  const disciplines = [
+  const layers = [
     {
       num: "01",
-      title: "Transactions",
-      desc: "Keep debits, credits, and histories atomic under failure.",
+      title: "Functional & Property",
+      desc: "Contract scenarios plus seeded PRNG invariant checks.",
       icon: <Layers />,
       active: true,
     },
     {
       num: "02",
-      title: "State Integrity",
-      desc: "Reject invalid operations without mutating account balances.",
+      title: "Concurrency Safety",
+      desc: "Multi-threaded stress runs and Go -race verification.",
       icon: <ShieldCheck />,
       active: false,
     },
     {
       num: "03",
-      title: "Boundary Safety",
-      desc: "Catch signed 64-bit overflows before applying a transfer.",
+      title: "Complexity & Scale",
+      desc: "Strict latency budgets across thousands of operations.",
       icon: <Braces />,
       active: false,
     },
     {
       num: "04",
-      title: "Clean Contracts",
-      desc: "Implement strict interfaces across five native toolchains.",
+      title: "Architecture & SARIF",
+      desc: "OOP package contracts, compiler lints, and code quality.",
       icon: <Code2 />,
       active: false,
     },
   ];
 
-  const upcomingBriefs = [
-    ["01", "Parking Lot"],
-    ["02", "Tic-Tac-Toe"],
-    ["03", "Vending Machine"],
-    ["04", "Splitwise"],
-    ["05", "Logging Framework"],
-    ["06", "Rate Limiter"],
+  const featuredProblems = [
+    ["01", "Parking Lot", "parking-lot"],
+    ["02", "Vending Machine", "vending-machine"],
+    ["03", "Elevator System", "elevator-system"],
+    ["04", "Splitwise", "splitwise"],
+    ["05", "LRU Cache", "lru-cache"],
+    ["06", "Stack Overflow", "stack-overflow"],
   ];
 
   return (
@@ -90,9 +90,9 @@ export default async function Landing() {
         <div className="ed-header-inner">
           <Brand />
           <nav className="ed-nav" aria-label="Primary">
-            <a href="#shelf">Library</a>
+            <a href="#shelf">Engine</a>
             <a href="#sandbox">Sandbox</a>
-            <a href="#index">Index</a>
+            <a href="#index">Problems</a>
             <a href="#workflow">Workflow</a>
           </nav>
           <div className="ed-header-cta">{navCta}</div>
@@ -105,16 +105,16 @@ export default async function Landing() {
         <div className="ed-container ed-hero-inner">
           <div className="ed-hero-copy">
             <div className="ed-eyebrow">
-              <i /> Machine-coding practice
+              <i /> Low-level design &amp; machine coding
             </div>
             <h1>
               Engineering,
-              <em>built to hold up.</em>
+              <em>verified deterministically.</em>
             </h1>
             <p className="ed-hero-lead">
-              Work through realistic system briefs inside a full-screen browser
-              IDE. Verify against native compilers, isolated sandboxes, and
-              deterministic scenarios.
+              Build multi-package OOP systems inside a browser IDE with zoomable
+              UML class diagrams and live LSPs. Every submission is scored by a
+              unified, rule-based engine — zero AI guesswork.
             </p>
             <div className="ed-hero-actions">
               {primaryCta}
@@ -127,26 +127,26 @@ export default async function Landing() {
           <div className="ed-field-wrap" aria-label="Field record code preview">
             <div className="ed-field-card">
               <div className="ed-field-meta">
-                <span>FIELD RECORD</span>
-                <span>01—13</span>
+                <span>EVALUATION RECORD</span>
+                <span>06 LAYERS</span>
               </div>
               <div className="ed-field-code" aria-hidden="true">
-                <div><span className="ln">01</span> <span className="kw">public</span> void transfer(id, to, amt) {"{"}</div>
-                <div><span className="ln">02</span> &nbsp;&nbsp;<span className="kw">if</span> (amt &lt;= <span className="num">0</span>) throw INVALID;</div>
-                <div><span className="ln">03</span> &nbsp;&nbsp;<span className="kw">if</span> (to.bal &gt; MAX - amt)</div>
-                <div><span className="ln">04</span> &nbsp;&nbsp;&nbsp;&nbsp;<span className="kw">throw</span> <span className="hot">OVERFLOW</span>;</div>
-                <div><span className="ln">05</span> &nbsp;&nbsp;from.apply(-amt);</div>
-                <div><span className="ln">06</span> &nbsp;&nbsp;to.apply(+amt);</div>
-                <div><span className="ln">07</span> {"}"}</div>
+                <div><span className="ln">01</span> <span className="kw">public</span> Optional&lt;Ticket&gt; parkVehicle(v) {"{"}</div>
+                <div><span className="ln">02</span> &nbsp;&nbsp;<span className="kw">synchronized</span> (spotLock) {"{"}</div>
+                <div><span className="ln">03</span> &nbsp;&nbsp;&nbsp;&nbsp;Spot s = strategy.findSpot(floors, v);</div>
+                <div><span className="ln">04</span> &nbsp;&nbsp;&nbsp;&nbsp;<span className="kw">if</span> (s == null) <span className="kw">return</span> <span className="hot">empty()</span>;</div>
+                <div><span className="ln">05</span> &nbsp;&nbsp;&nbsp;&nbsp;s.assign(v);</div>
+                <div><span className="ln">06</span> &nbsp;&nbsp;&nbsp;&nbsp;<span className="kw">return</span> Optional.of(issueTicket(s, v));</div>
+                <div><span className="ln">07</span> &nbsp;&nbsp;{"}"}</div>
               </div>
               <div className="ed-field-foot">
                 <div>
                   <span className="k">CHALLENGE</span>
-                  <span className="v">Digital Wallet v1</span>
+                  <span className="v">Parking Lot · OOP</span>
                 </div>
                 <div>
                   <span className="k">VERDICT</span>
-                  <span className="v ok"><Check /> 13 / 13</span>
+                  <span className="v ok"><Check /> 100 / 100 · A</span>
                 </div>
               </div>
             </div>
@@ -157,13 +157,13 @@ export default async function Landing() {
       {/* Dark forest-obsidian language strip */}
       <div className="ed-band-strip">
         <div className="ed-container ed-band-strip-inner">
-          <span className="ed-strip-label">Five native toolchains</span>
+          <span className="ed-strip-label">Five isolated runner containers</span>
           <div className="ed-strip-list">
             <span>Java</span>
             <i>/</i>
             <span>C++</span>
             <i>/</i>
-            <span>JavaScript</span>
+            <span>TypeScript</span>
             <i>/</i>
             <span>Python</span>
             <i>/</i>
@@ -172,56 +172,57 @@ export default async function Landing() {
         </div>
       </div>
 
-      {/* 01 / The Reference Shelf */}
+      {/* 01 / The Deterministic Engine */}
       <section className="ed-section ed-paper" id="shelf">
         <div className="ed-container">
           <div className="ed-section-head">
             <div>
-              <div className="ed-eyebrow">01 / The Problem Shelf</div>
+              <div className="ed-eyebrow">01 / Unified Deterministic Engine</div>
               <h2>
-                A clear path through
-                <em> every edge case.</em>
+                Beyond pass or fail.
+                <em> Every layer measured.</em>
               </h2>
             </div>
             <p className="ed-section-aside">
-              Built for the moment a design interview asks for atomic state,
-              ordered history, and zero silent corruption.
+              Unit tests alone miss race conditions, slow scans, and coupled
+              packages. Our aggregator normalizes JUnit XML and SARIF into one
+              reproducible score.
             </p>
           </div>
 
           <div className="ed-shelf-grid">
             <div className="ed-specimen">
               <span className="ed-specimen-tag">
-                <GitBranch /> Digital Wallet v1
+                <GitBranch /> Unified Result Aggregator
               </span>
               <div className="ed-specimen-console">
-                <code>transfer(A, B, 2)</code>
+                <code>JUnit XML + SARIF v2.1.0 → Report</code>
                 <div className="ed-specimen-sub">
-                  A holds 2 · B holds 9223372036854775806
+                  Functional (40) · Property (15) · Concurrency (15) · Scale (10) · Arch (10) · Static (10)
                 </div>
                 <div className="ed-specimen-rule" />
                 <div className="ed-specimen-verdict">
-                  <strong>↳ OVERFLOW</strong>
-                  <span>Both balances and histories remain untouched.</span>
+                  <strong>↳ ACCEPTED · GRADE A</strong>
+                  <span>Same code always yields the exact same score and findings.</span>
                 </div>
               </div>
               <div className="ed-specimen-copy">
                 <h3>
-                  Write the why,
-                  <em> not only the code.</em>
+                  Real signals,
+                  <em> zero AI variance.</em>
                 </h3>
-                <a className="ed-specimen-link" href="/app/problem/wallet">
-                  Open Digital Wallet <ArrowRight />
+                <a className="ed-specimen-link" href="/app/problem/parking-lot">
+                  Try Parking Lot <ArrowRight />
                 </a>
               </div>
             </div>
 
             <div className="ed-discipline-list">
-              <div className="ed-list-cap">Explore by invariant</div>
-              {disciplines.map((item) => (
+              <div className="ed-list-cap">How we test your code</div>
+              {layers.map((item) => (
                 <a
                   key={item.num}
-                  href="/app/problem/wallet"
+                  href="/app/problem/parking-lot"
                   className={`ed-discipline-row${item.active ? " is-active" : ""}`}
                 >
                   <span className="ed-discipline-icon">{item.icon}</span>
@@ -234,7 +235,7 @@ export default async function Landing() {
                 </a>
               ))}
               <div className="ed-list-foot">
-                <span>Deterministic suite · 13 scenarios</span>
+                <span>Rule-based scoring · Peak RSS &amp; latency tracked</span>
               </div>
             </div>
           </div>
@@ -245,28 +246,28 @@ export default async function Landing() {
       <section className="ed-section ed-sage" id="sandbox">
         <div className="ed-container ed-sandbox-grid">
           <div className="ed-sandbox-copy">
-            <div className="ed-eyebrow">02 / Practice with intent</div>
+            <div className="ed-eyebrow">02 / Multi-file IDE &amp; Sandboxes</div>
             <h2>
-              Turn briefs into
+              Turn UML diagrams into
               <em> working systems.</em>
             </h2>
             <p>
-              Run sample tests in an isolated container with no network and zero
-              secrets. Submit to run the full deterministic suite and record the
-              verdict on your profile.
+              Inspect each problem&apos;s Mermaid class diagram, write across
+              real package directories, and execute inside no-network Docker
+              containers with strict memory and CPU limits.
             </p>
             <div className="ed-stats-row">
               <div>
-                <strong>13</strong>
-                <span>Scenarios</span>
+                <strong>33</strong>
+                <span>LLD Problems</span>
               </div>
               <div>
                 <strong>05</strong>
-                <span>Languages</span>
+                <span>Isolated Runners</span>
               </div>
               <div>
-                <strong>01</strong>
-                <span>Isolated Runner</span>
+                <strong>06</strong>
+                <span>Eval Layers</span>
               </div>
             </div>
             {primaryCta}
@@ -275,23 +276,23 @@ export default async function Landing() {
           <div className="ed-flashcard">
             <div className="ed-flashcard-top">
               <span className="ed-flashcard-badge">
-                <span className="dot" /> Digital Wallet
+                <span className="dot" /> Parking Lot
               </span>
-              <span className="ed-flashcard-count">01 / 13</span>
+              <span className="ed-flashcard-count">01 / 33</span>
             </div>
             <div className="ed-flashcard-body">
-              <span className="ed-chip">Invariant</span>
+              <span className="ed-chip">Concurrency &amp; OOP</span>
               <h3>
-                What happens when a transfer would overflow the recipient&apos;s
-                balance?
+                Can two concurrent entry gates ever assign the exact same
+                parking spot?
               </h3>
-              <a className="ed-underline-link hot" href="/app/problem/wallet">
-                Inspect contract <ArrowRight />
+              <a className="ed-underline-link hot" href="/app/problem/parking-lot">
+                Open workspace <ArrowRight />
               </a>
             </div>
             <div className="ed-flashcard-foot">
-              <span>Compile / Test / Submit</span>
-              <a href="/app/problem/wallet">Open IDE ↘</a>
+              <span>Compile / Test / Aggregate</span>
+              <a href="/app/problem/parking-lot">Open IDE ↘</a>
             </div>
           </div>
         </div>
@@ -304,13 +305,14 @@ export default async function Landing() {
             <div>
               <div className="ed-eyebrow">03 / The Problem Index</div>
               <h2>
-                Search less.
-                <em> Ship more.</em>
+                33 real-world briefs.
+                <em> Zero toy stubs.</em>
               </h2>
             </div>
             <p className="ed-section-aside">
-              Start with Digital Wallet today, then explore ten structured
-              system-design prompts in the library.
+              From Parking Lot and Elevator System to Splitwise and Stock
+              Brokerage — every problem includes requirements, UML diagrams, and
+              multi-package starters.
             </p>
           </div>
 
@@ -318,23 +320,23 @@ export default async function Landing() {
             <div className="ed-split-dark">
               <span className="ed-split-eyebrow">Featured Challenge</span>
               <h3>
-                Digital
-                <em>Wallet</em>
+                Parking
+                <em>Lot</em>
               </h3>
               <p>
-                Implement atomic deposits, withdrawals, transfers, balances, and
-                ordered histories across five native toolchains with full LSP
-                support.
+                Organize entities, vehicle hierarchies, and allocation/fee
+                strategies across nested packages, then verify thread safety
+                and scale in the deterministic runner.
               </p>
-              <a className="ed-split-link" href="/app/problem/wallet">
+              <a className="ed-split-link" href="/app/problem/parking-lot">
                 Open workspace <ArrowRight />
               </a>
             </div>
             <div className="ed-split-coral">
-              <span className="ed-split-eyebrow dark">Also in the library · 10</span>
+              <span className="ed-split-eyebrow dark">In the library · 33</span>
               <div className="ed-coral-list">
-                {upcomingBriefs.map(([num, title]) => (
-                  <a key={num} href="/app" className="ed-coral-row">
+                {featuredProblems.map(([num, title, slug]) => (
+                  <a key={num} href={`/app/problem/${slug}`} className="ed-coral-row">
                     <span>{title}</span>
                     <small>{num}</small>
                   </a>
@@ -358,37 +360,37 @@ export default async function Landing() {
           </div>
           <div className="ed-dark-right">
             <h2>
-              Write with clarity.
+              Design with structure.
               <em> Verify in isolation.</em>
             </h2>
             <p>
-              No local toolchain setup required. Edit with real language servers
-              in the browser, test in a locked-down sandbox container, and
-              optionally push submissions to GitHub.
+              Read the requirements and zoomable UML class diagram, implement
+              across real package folders in the browser IDE, and get a
+              deterministic 6-layer evaluation report.
             </p>
             <div className="ed-dark-steps">
               <div>
                 <small>01</small>
-                <strong>Draft &amp; LSP</strong>
+                <strong>UML &amp; Multi-file IDE</strong>
                 <span>
-                  Full-screen Monaco editor with project file explorer, themes,
-                  and live diagnostics.
+                  Recursive package explorer, Monaco editor, themes, and live
+                  language-server diagnostics.
                 </span>
               </div>
               <div>
                 <small>02</small>
-                <strong>Run in sandbox</strong>
+                <strong>Isolated execution</strong>
                 <span>
-                  No-network Docker runner compiles and runs the public sample
-                  tests safely.
+                  Each language runs in its own no-network container with
+                  compile, sanitizer, and timeout gates.
                 </span>
               </div>
               <div>
                 <small>03</small>
-                <strong>Submit &amp; judge</strong>
+                <strong>Unified 0–100 report</strong>
                 <span>
-                  Snapshots your exact code, executes the full 13-scenario
-                  suite, and logs the verdict.
+                  JUnit XML and SARIF outputs aggregate into a deterministic
+                  grade saved to your profile.
                 </span>
               </div>
             </div>
@@ -403,21 +405,21 @@ export default async function Landing() {
             <div className="ed-footer-brand">
               <Brand />
               <p>
-                Focused machine-coding practice for systems that stay correct
-                under pressure.
+                Machine-coding &amp; LLD practice backed by a unified
+                deterministic evaluation engine.
               </p>
             </div>
             <div className="ed-footer-col">
               <small>Practice</small>
-              <a href="#shelf">Problem Shelf</a>
-              <a href="#sandbox">Sandbox Runner</a>
-              <a href="/app">Workspace</a>
+              <a href="#shelf">Evaluation Engine</a>
+              <a href="#sandbox">Isolated Sandboxes</a>
+              <a href="/app">All 33 Problems</a>
             </div>
             <div className="ed-footer-col">
               <small>Toolchains</small>
               <span>Java 21</span>
-              <span>C++ 17</span>
-              <span>JavaScript (Node 24)</span>
+              <span>C++ 20</span>
+              <span>TypeScript (Node 24)</span>
               <span>Python 3.12</span>
               <span>Go 1.23</span>
             </div>
@@ -430,11 +432,11 @@ export default async function Landing() {
               >
                 GitHub <ArrowUpRight />
               </a>
-              <a href="/app/problem/wallet">Digital Wallet v1</a>
+              <a href="/app/problem/parking-lot">Parking Lot</a>
             </div>
           </div>
           <div className="ed-footer-bottom">
-            <span>© 2026 Duck. Think in constraints. Ship in loops.</span>
+            <span>© 2026 Duck. Design in packages. Verify deterministically.</span>
             <a href="#">Back to top ↑</a>
           </div>
         </div>

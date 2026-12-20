@@ -1,0 +1,6 @@
+{
+  "problem": "splitwise",
+  "version": "1.0.0",
+  "package": "splitwise",
+  "mainClass": "SplitwiseService"
+}

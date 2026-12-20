@@ -1,0 +1,6 @@
+{
+  "problem": "restaurant-management-system",
+  "version": "1.0.0",
+  "package": "restaurantmanagementsystem",
+  "mainClass": "RestaurantManagementSystem"
+}

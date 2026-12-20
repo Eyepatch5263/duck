@@ -12,12 +12,13 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { files, languages, type Lang } from "./data";
+import { problemAssetsPath } from "./problem-assets";
 
 const SESSION_TTL_MS = 15 * 60 * 1000;
 const LANGUAGE_IDS: Record<Lang, string> = {
   java: "java",
   cpp: "cpp",
-  javascript: "javascript",
+  typescript: "typescript",
   python: "python",
   go: "go",
 };
@@ -88,12 +89,13 @@ export function createLspSession(
   user: string,
   lang: Lang,
   source: string,
+  problem = "parking-lot",
 ): PublicLspSession {
   cleanupExpiredLspSessions();
   if (sessions().size >= maxSessions()) throw new LspSessionLimitError();
   if (!Object.hasOwn(languages, lang)) throw new Error("Unsupported language");
 
-  const starterDir = resolve(process.cwd(), `../public/wallet/v1/${lang}`);
+  const starterDir = problemAssetsPath(problem, "v1", lang);
   if (!existsSync(starterDir)) throw new Error("Language starter files are unavailable");
   const workspacePath = mkdtempSync(join(tmpdir(), "duck-lsp-"));
   try {
@@ -142,7 +144,7 @@ export function createLspSession(
         [
           '<?xml version="1.0" encoding="UTF-8"?>',
           "<projectDescription>",
-          "  <name>duck-wallet</name>",
+          `  <name>duck-${problem}</name>`,
           "  <comment></comment>",
           "  <projects></projects>",
           "  <buildSpec>",
@@ -174,7 +176,7 @@ export function createLspSession(
       );
     }
 
-    if (lang === "javascript") {
+    if (lang === "typescript") {
       const tsSource = [
         resolve(process.cwd(), "node_modules/typescript"),
         "/usr/local/lib/node_modules/typescript",
@@ -184,16 +186,18 @@ export function createLspSession(
         symlinkSync(tsSource, join(workspacePath, "node_modules/typescript"));
       }
       writeFileSync(
-        join(workspacePath, "jsconfig.json"),
+        join(workspacePath, "tsconfig.json"),
         JSON.stringify(
           {
             compilerOptions: {
               target: "ES2022",
               module: "NodeNext",
               moduleResolution: "NodeNext",
-              checkJs: true,
+              strict: true,
+              noEmit: true,
+              skipLibCheck: true,
             },
-            include: ["Solution.js", "wallet.mjs"],
+            include: ["**/*.ts", "**/*.mts"],
           },
           null,
           2,

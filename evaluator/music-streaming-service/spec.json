@@ -1,0 +1,6 @@
+{
+  "problem": "music-streaming-service",
+  "version": "1.0.0",
+  "package": "musicstreamingservice",
+  "mainClass": "MusicStreamingSystem"
+}

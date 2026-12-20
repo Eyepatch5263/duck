@@ -13,9 +13,9 @@ RUN apt-get update \
 
 WORKDIR /judge
 COPY judge /judge/judge
-COPY evaluator/v1.cases /judge/evaluator/v1.cases
-COPY evaluator/cpp/ /judge/evaluator/cpp/
-COPY public/wallet/v1/cpp/ /judge/public/wallet/v1/cpp/
+COPY evaluator/ /judge/evaluator/
+COPY public/ /judge/public/
+COPY runner/aggregator.py /judge/aggregator.py
 COPY runner/run_job.py /judge/run_job.py
 COPY runner/server.py /judge/server.py
 

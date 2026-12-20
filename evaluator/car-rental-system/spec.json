@@ -1,0 +1,6 @@
+{
+  "problem": "car-rental-system",
+  "version": "1.0.0",
+  "package": "carrentalsystem",
+  "mainClass": "CarRentalSystem"
+}

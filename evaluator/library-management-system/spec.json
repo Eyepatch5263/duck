@@ -1,0 +1,6 @@
+{
+  "problem": "library-management-system",
+  "version": "1.0.0",
+  "package": "librarymanagementsystem",
+  "mainClass": "LibraryManagementSystem"
+}

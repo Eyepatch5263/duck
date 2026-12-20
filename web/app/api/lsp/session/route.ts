@@ -1,5 +1,5 @@
 import { createLspSession, deleteLspSession, LspSessionLimitError } from "../../../../lib/lsp-sessions";
-import { languages, type Lang } from "../../../../lib/data";
+import { isProblem, languages, type Lang } from "../../../../lib/data";
 import { session } from "../../../../lib/session";
 
 export const runtime = "nodejs";
@@ -27,14 +27,16 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const lang = body.lang as Lang;
+    const problem = typeof body.problem === "string" ? body.problem : "wallet";
     if (
+      !isProblem(problem) ||
       !Object.hasOwn(languages, lang) ||
       typeof body.source !== "string" ||
       new TextEncoder().encode(body.source).length > 100_000
     ) {
       return Response.json({ error: "Invalid LSP workspace payload" }, { status: 400 });
     }
-    const created = createLspSession(who.user, lang, body.source);
+    const created = createLspSession(who.user, lang, body.source, problem);
     return Response.json(created, {
       headers: { "Cache-Control": "private, no-store" },
     });

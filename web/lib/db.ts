@@ -148,6 +148,7 @@ export function store(file: string, url?: string, remoteD1 = false) {
       lang: string,
       status: string,
       details: string,
+      problem = "wallet",
     ) {
       await ready;
       const id = randomUUID();
@@ -157,9 +158,10 @@ export function store(file: string, url?: string, remoteD1 = false) {
         .digest("hex")
         .slice(0, 12);
       await q(
-        "insert into runs(id,owner,repo,branch,problem,version,lang,sha,delivery,status,created,details) values(?,?,'sample','sandbox','wallet','1',?,?,?,?,?,?)",
+        "insert into runs(id,owner,repo,branch,problem,version,lang,sha,delivery,status,created,details) values(?,?,'sample','sandbox',?,'1',?,?,?,?,?,?)",
         id,
         owner,
+        problem,
         lang,
         sha,
         id,
@@ -179,6 +181,7 @@ export function store(file: string, url?: string, remoteD1 = false) {
       total: number,
       failed: number,
       details: string,
+      problem = "wallet",
     ) {
       await ready;
       if (remoteD1) {
@@ -198,9 +201,10 @@ export function store(file: string, url?: string, remoteD1 = false) {
         .digest("hex")
         .slice(0, 12);
       await q(
-        "insert into submissions(id,owner,problem,version,lang,source,files,verdict,passed,total,failed,details,created) values(?,?,'wallet','1',?,?,?,?,?,?,?,?,?)",
+        "insert into submissions(id,owner,problem,version,lang,source,files,verdict,passed,total,failed,details,created) values(?,?,?,'1',?,?,?,?,?,?,?,?,?)",
         id,
         owner,
+        problem,
         lang,
         source,
         filesJson,
@@ -212,9 +216,10 @@ export function store(file: string, url?: string, remoteD1 = false) {
         created,
       );
       await q(
-        "insert into runs(id,owner,repo,branch,problem,version,lang,sha,delivery,status,created,details) values(?,?,'editor','sandbox','wallet','1',?,?,?,?,?,?)",
+        "insert into runs(id,owner,repo,branch,problem,version,lang,sha,delivery,status,created,details) values(?,?,'editor','sandbox',?,'1',?,?,?,?,?,?)",
         id,
         owner,
+        problem,
         lang,
         sha,
         id,

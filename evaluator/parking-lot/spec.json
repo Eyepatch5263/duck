@@ -1,0 +1,29 @@
+{
+  "problem": "parking-lot",
+  "version": "1.0.0",
+  "functional": [
+    "setup_and_availability",
+    "multi_floor_allocation_and_release",
+    "duplicate_plate_and_invalid_inputs",
+    "full_capacity_and_repark"
+  ],
+  "property": {
+    "seed": 42,
+    "steps": 500
+  },
+  "concurrency": {
+    "threads": 8,
+    "opsPerThread": 200
+  },
+  "complexity": {
+    "floors": 10,
+    "spotsPerFloorPerType": 500,
+    "operations": 15000,
+    "maxMs": 2500
+  },
+  "architecture": {
+    "requiredMethods": ["addFloor", "park", "unpark", "available"],
+    "requiredEnum": "VehicleType",
+    "minDomainTypes": 1
+  }
+}

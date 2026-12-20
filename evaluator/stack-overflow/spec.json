@@ -1,0 +1,6 @@
+{
+  "problem": "stack-overflow",
+  "version": "1.0.0",
+  "package": "stackoverflow",
+  "mainClass": "StackOverflowService"
+}

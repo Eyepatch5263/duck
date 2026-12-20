@@ -18,16 +18,16 @@ WORKDIR /judge
 COPY judge /judge/judge
 COPY pom.xml /judge/pom.xml
 COPY src/ /judge/src/
-COPY evaluator/v1.cases /judge/evaluator/v1.cases
-COPY evaluator/reference/ /judge/evaluator/reference/
-COPY public/wallet/v1/java/ /judge/public/wallet/v1/java/
+COPY evaluator/ /judge/evaluator/
+COPY public/ /judge/public/
+COPY runner/aggregator.py /judge/aggregator.py
 COPY runner/run_job.py /judge/run_job.py
 COPY runner/server.py /judge/server.py
 
 RUN chmod +x /judge/judge /judge/run_job.py /judge/server.py \
     && mkdir -p /opt/m2 /etc/maven \
     && printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">\n  <localRepository>/opt/m2</localRepository>\n</settings>\n' > /etc/maven/settings.xml \
-    && MAVEN_REPO_LOCAL="" python3 /judge/judge java reference \
+    && mvn -B -q -f /judge/pom.xml -Dmaven.repo.local=/opt/m2 dependency:go-offline \
     && printf '<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">\n  <localRepository>/opt/m2</localRepository>\n  <offline>true</offline>\n</settings>\n' > /etc/maven/settings.xml \
     && rm -rf /judge/target \
     && chown -R runner:runner /judge /opt/m2

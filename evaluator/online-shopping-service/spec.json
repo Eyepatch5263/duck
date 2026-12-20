@@ -1,0 +1,6 @@
+{
+  "problem": "online-shopping-service",
+  "version": "1.0.0",
+  "package": "onlineshoppingservice",
+  "mainClass": "OnlineShoppingSystem"
+}

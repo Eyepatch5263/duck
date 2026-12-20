@@ -66,7 +66,7 @@ LANGUAGES = {
     "java": None,
     "python": ("solution.py", "test_wallet.py", ["wallet.py"]),
     "cpp": ("solution.hpp", "tests.cpp", ["wallet.hpp", "CMakeLists.txt"]),
-    "javascript": ("Solution.js", "wallet.test.mjs", ["wallet.mjs", "package.json"]),
+    "typescript": ("Solution.ts", "wallet.test.ts", ["wallet.ts", "package.json"]),
     "go": ("solution.go", "wallet_test.go", ["wallet.go", "go.mod"]),
 }
 
@@ -133,9 +133,9 @@ def native(lang, name, work):
     elif lang == "python":
         require("python3", "-m", "pytest", "--version")
         compiler = ["python3", "-m", "py_compile", solution]
-    elif lang == "javascript":
-        require("node", "--version")
-        compiler = ["node", "--check", solution]
+    elif lang == "typescript":
+        require("tsc", "--version")
+        compiler = ["tsc", "--noEmit", "--target", "ES2022", "--module", "NodeNext", "--moduleResolution", "NodeNext", "--skipLibCheck", solution]
     else:
         raise RuntimeError("Unsupported language")
 
@@ -151,14 +151,14 @@ def native(lang, name, work):
         code = run(work, "./build/check_wallet", "--gtest_output=xml:results.xml")
     elif lang == "python":
         code = run(work, "python3", "-m", "pytest", "-q", "--junitxml=results.xml")
-    elif lang == "javascript":
+    elif lang == "typescript":
         code = run(
             work,
-            "node",
+            "tsx",
             "--test",
             "--test-reporter=junit",
             "--test-reporter-destination=results.xml",
-            "wallet.test.mjs",
+            "wallet.test.ts",
         )
     else:
         proc = process(["go", "tool", "test2json", "-t", "./wallet.test", "-test.v=test2json"], cwd=work,
@@ -218,7 +218,7 @@ if __name__ == "__main__":
     if len(args) == 1:
         args.insert(0, "java")
     if len(args) != 2 or args[0] not in LANGUAGES or (args[1] not in ("reference", "wrong", "broken") and not (args[0] == "python" and args[1] in ("alternate", "reversed", "precedence"))):
-        sys.exit("usage: ./judge [java|cpp|javascript|python|go] reference|wrong|broken")
+        sys.exit("usage: ./judge [java|cpp|typescript|python|go] reference|wrong|broken")
     lang, name = args
     failures = []
     scenarios = []

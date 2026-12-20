@@ -1,0 +1,6 @@
+{
+  "problem": "vending-machine",
+  "version": "1.0.0",
+  "package": "vendingmachine",
+  "mainClass": "VendingMachine"
+}

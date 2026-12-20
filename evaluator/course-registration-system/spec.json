@@ -1,0 +1,6 @@
+{
+  "problem": "course-registration-system",
+  "version": "1.0.0",
+  "package": "courseregistrationsystem",
+  "mainClass": "CourseRegistrationService"
+}

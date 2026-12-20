@@ -1,9 +1,10 @@
 import { db } from "../../../lib/db";
-import { languages, type Lang } from "../../../lib/data";
+import { isProblem, languages, type Lang } from "../../../lib/data";
 import { checkSandboxHealth, executeInSandbox } from "../../../lib/runner";
 import { session } from "../../../lib/session";
 
 export const runtime = "nodejs";
+export const maxDuration = 60;
 
 function validOrigin(request: Request) {
   const origin = request.headers.get("origin");
@@ -47,7 +48,9 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const lang = body.lang as Lang;
+    const problem = typeof body.problem === "string" ? body.problem : "wallet";
     if (
+      !isProblem(problem) ||
       !Object.hasOwn(languages, lang) ||
       typeof body.source !== "string" ||
       new TextEncoder().encode(body.source).length > 100_000
@@ -55,8 +58,29 @@ export async function POST(request: Request) {
       return Response.json({ error: "Invalid code payload" }, { status: 400 });
     }
 
-    await db().saveDraft(who.user, "wallet", "1", lang, body.source);
-    const result = await executeInSandbox(lang, body.source, "sample");
+    let extraFiles: Record<string, string> | undefined;
+    if (body.files && typeof body.files === "object" && !Array.isArray(body.files)) {
+      extraFiles = {};
+      let totalBytes = 0;
+      for (const [k, v] of Object.entries(body.files as Record<string, unknown>)) {
+        if (
+          typeof v !== "string" ||
+          k.startsWith("/") ||
+          k.includes("..") ||
+          k.includes("\\")
+        ) {
+          return Response.json({ error: "Invalid file map" }, { status: 400 });
+        }
+        totalBytes += new TextEncoder().encode(v).length;
+        if (totalBytes > 200_000) {
+          return Response.json({ error: "Project files exceed size limit" }, { status: 400 });
+        }
+        extraFiles[k] = v;
+      }
+    }
+
+    await db().saveDraft(who.user, problem, "1", lang, body.source);
+    const result = await executeInSandbox(lang, body.source, "sample", problem, extraFiles);
     await db().recordRun(
       who.user,
       lang,
@@ -66,7 +90,9 @@ export async function POST(request: Request) {
         verdict: result.verdict,
         output: result.output,
         durationMs: result.durationMs,
+        metrics: result.metrics,
       }),
+      problem,
     );
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store" },

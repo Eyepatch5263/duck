@@ -1,0 +1,6 @@
+{
+  "problem": "logging-framework",
+  "version": "1.0.0",
+  "package": "loggingframework",
+  "mainClass": "AsyncLogProcessor"
+}

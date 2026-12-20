@@ -8,9 +8,9 @@ RUN pip install --no-cache-dir pytest==8.3.5 \
 
 WORKDIR /judge
 COPY judge /judge/judge
-COPY evaluator/v1.cases /judge/evaluator/v1.cases
-COPY evaluator/python/ /judge/evaluator/python/
-COPY public/wallet/v1/python/ /judge/public/wallet/v1/python/
+COPY evaluator/ /judge/evaluator/
+COPY public/ /judge/public/
+COPY runner/aggregator.py /judge/aggregator.py
 COPY runner/run_job.py /judge/run_job.py
 COPY runner/server.py /judge/server.py
 
