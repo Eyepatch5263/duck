@@ -17,6 +17,7 @@ MAX_BODY_BYTES = 262_144
 JOB_TIMEOUT_SECONDS = 120
 PORT = int(os.environ.get("PORT", "4000"))
 RUNNER_TOKEN = os.environ.get("RUNNER_TOKEN", "")
+RUNNER_LANG = os.environ.get("RUNNER_LANG", "").strip()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -55,6 +56,18 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         body = self.rfile.read(length)
+        if RUNNER_LANG:
+            try:
+                parsed = json.loads(body.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                self.send_json(400, {"error": "Invalid JSON payload"})
+                return
+            if parsed.get("lang") != RUNNER_LANG:
+                self.send_json(
+                    400,
+                    {"error": f"This runner only accepts '{RUNNER_LANG}' jobs."},
+                )
+                return
         try:
             proc = subprocess.run(
                 [sys.executable, "/judge/run_job.py"],

@@ -1,5 +1,5 @@
 import { db } from "../../../lib/db";
-import { languages, type Lang } from "../../../lib/data";
+import { files, languages, type Lang } from "../../../lib/data";
 import { executeInSandbox } from "../../../lib/runner";
 import { session } from "../../../lib/session";
 
@@ -50,10 +50,12 @@ export async function POST(request: Request) {
       failedIds: result.failedIds ?? [],
       durationMs: result.durationMs,
     });
+    const filesJson = JSON.stringify({ [files[lang]]: body.source });
     const id = await db().recordSubmission(
       who.user,
       lang,
       body.source,
+      filesJson,
       result.verdict,
       result.passed ?? 0,
       result.total ?? 0,

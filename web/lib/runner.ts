@@ -29,12 +29,37 @@ const WALL_TIMEOUT_MS = {
   submit: 110_000,
 } as const;
 
+function runnerUrlFor(lang: Lang): string | undefined {
+  const perLang: Record<Lang, string | undefined> = {
+    java: process.env.RUNNER_JAVA_URL,
+    cpp: process.env.RUNNER_CPP_URL,
+    javascript: process.env.RUNNER_JAVASCRIPT_URL,
+    python: process.env.RUNNER_PYTHON_URL,
+    go: process.env.RUNNER_GO_URL,
+  };
+  return (perLang[lang] || process.env.RUNNER_URL)?.trim() || undefined;
+}
+
+export async function checkSandboxHealth(lang: Lang): Promise<boolean> {
+  const runnerUrl = runnerUrlFor(lang);
+  if (!runnerUrl) return false;
+  try {
+    const res = await fetch(`${runnerUrl.replace(/\/$/, "")}/health`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(2500),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 export async function executeInSandbox(
   lang: Lang,
   source: string,
   mode: RunnerMode,
 ): Promise<RunnerResult> {
-  const runnerUrl = process.env.RUNNER_URL?.trim();
+  const runnerUrl = runnerUrlFor(lang);
   if (runnerUrl) {
     const headers: Record<string, string> = {
       "Content-Type": "application/json",
@@ -146,7 +171,7 @@ export async function executeInSandbox(
         reject(
           new Error(
             stderr.trim() ||
-              `Sandbox runner exited with code ${code ?? "unknown"}. Build the runner image with: docker build -t ${image} -f runner/Dockerfile .`,
+              `Sandbox runner exited with code ${code ?? "unknown"}. Build the runner image with: docker build -t ${image} -f runner/Dockerfile.${lang} .`,
           ),
         );
         return;

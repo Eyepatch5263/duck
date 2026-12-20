@@ -197,50 +197,28 @@ async function runLocalCheck(lang: Lang, source: string): Promise<CheckResult> {
       }
     }
 
-    // Build a Duck-generated project that includes only the trusted interface and
-    // submitted source; never restore or load user-controlled MSBuild files.
-    rmSync(join(dir, "Wallet.csproj"), { force: true });
-    rmSync(join(dir, "Example.cs"), { force: true });
-    writeFileSync(
-      join(dir, "DuckAnalysis.csproj"),
-      [
-        '<Project Sdk="Microsoft.NET.Sdk">',
-        "  <PropertyGroup>",
-        "    <TargetFramework>net10.0</TargetFramework>",
-        "    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>",
-        "    <ImplicitUsings>enable</ImplicitUsings>",
-        "    <Nullable>enable</Nullable>",
-        "  </PropertyGroup>",
-        "  <ItemGroup>",
-        '    <Compile Include="Wallet.cs" />',
-        '    <Compile Include="Solution.cs" />',
-        "  </ItemGroup>",
-        "</Project>",
-        "",
-      ].join("\n"),
-      "utf8",
-    );
     try {
-      const result = await execFileAsync(
-        "dotnet",
-        ["build", "DuckAnalysis.csproj", "--nologo", "--verbosity", "quiet"],
-        { cwd: dir, timeout: 25_000, env: { ...process.env, DOTNET_CLI_TELEMETRY_OPTOUT: "1", DOTNET_CLI_HOME: dir } },
-      );
+      await execFileAsync("node", ["--check", "Solution.js"], {
+        cwd: dir,
+        timeout: 15_000,
+      });
+      return { engine: "node", diagnostics: [] };
+    } catch (error: any) {
+      const stderr = String(error?.stderr || error?.stdout || "");
+      const lineMatch = stderr.match(/Solution\.js:(\d+)/);
+      const msg = stderr
+        .split(/\r?\n/)
+        .find((l) => /SyntaxError|Error:/i.test(l));
       return {
-        engine: "dotnet",
-        diagnostics: parseCompilerLines(
-          result.stdout + "\n" + result.stderr,
-          /(?:Solution|Wallet)\.cs\((\d+),\d+\):\s*(error|warning)\s+[A-Z0-9]+:\s*(.+)/,
-        ),
+        engine: "node",
+        diagnostics: [
+          {
+            severity: "error",
+            line: lineMatch ? Number(lineMatch[1]) : undefined,
+            message: msg?.trim() || "JavaScript syntax check failed.",
+          },
+        ],
       };
-    } catch (error) {
-      return failedCheck(
-        error,
-        "dotnet",
-        ".NET SDK",
-        /(?:Solution|Wallet)\.cs\((\d+),\d+\):\s*(error|warning)\s+[A-Z0-9]+:\s*(.+)/,
-        "C# compilation failed.",
-      );
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });

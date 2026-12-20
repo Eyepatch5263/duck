@@ -1,7 +1,7 @@
 export const languages = {
   java: "Java",
   cpp: "C++",
-  csharp: "C#",
+  javascript: "JavaScript",
   python: "Python",
   go: "Go",
 };
@@ -9,14 +9,14 @@ export type Lang = keyof typeof languages;
 export const files = {
   java: "Solution.java",
   cpp: "solution.hpp",
-  csharp: "Solution.cs",
+  javascript: "Solution.js",
   python: "solution.py",
   go: "solution.go",
 };
 export const tests = {
   java: "javac *.java && java Example",
   cpp: "cmake -S . -B build && cmake --build build && ctest --test-dir build",
-  csharp: "dotnet test",
+  javascript: "node --test",
   python: "python3 -m pytest -q",
   go: "go test",
 };

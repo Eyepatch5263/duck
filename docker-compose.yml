@@ -1,3 +1,30 @@
+x-runner-base: &runner-base
+  read_only: true
+  tmpfs:
+    - /tmp:rw,exec,size=256m
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 128
+  mem_limit: 768m
+  cpus: 1.0
+  healthcheck:
+    test:
+      [
+        "CMD",
+        "python3",
+        "-c",
+        "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health', timeout=2)",
+      ]
+    interval: 15s
+    timeout: 5s
+    retries: 3
+    start_period: 5s
+  networks:
+    - runner-net
+  restart: unless-stopped
+
 services:
   web:
     build:
@@ -12,10 +39,22 @@ services:
       HOST: "0.0.0.0"
       HOSTNAME: "0.0.0.0"
       PORT: "3000"
-      RUNNER_URL: "http://runner:4000"
+      RUNNER_JAVA_URL: "http://runner-java:4000"
+      RUNNER_CPP_URL: "http://runner-cpp:4000"
+      RUNNER_JAVASCRIPT_URL: "http://runner-javascript:4000"
+      RUNNER_PYTHON_URL: "http://runner-python:4000"
+      RUNNER_GO_URL: "http://runner-go:4000"
       RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
     depends_on:
-      runner:
+      runner-java:
+        condition: service_healthy
+      runner-cpp:
+        condition: service_healthy
+      runner-javascript:
+        condition: service_healthy
+      runner-python:
+        condition: service_healthy
+      runner-go:
         condition: service_healthy
     networks:
       - public
@@ -25,40 +64,60 @@ services:
       - 8.8.8.8
     restart: unless-stopped
 
-  runner:
+  runner-java:
+    <<: *runner-base
     build:
       context: .
-      dockerfile: runner/Dockerfile
-    image: duck-runner
-    entrypoint: ["python3", "/judge/server.py"]
+      dockerfile: runner/Dockerfile.java
+    image: duck-runner-java
     environment:
       PORT: "4000"
+      RUNNER_LANG: "java"
       RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
-    read_only: true
-    tmpfs:
-      - /tmp:rw,exec,size=256m
-    cap_drop:
-      - ALL
-    security_opt:
-      - no-new-privileges:true
-    pids_limit: 128
-    mem_limit: 768m
-    cpus: 1.0
-    healthcheck:
-      test:
-        [
-          "CMD",
-          "python3",
-          "-c",
-          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health', timeout=2)",
-        ]
-      interval: 15s
-      timeout: 5s
-      retries: 3
-      start_period: 5s
-    networks:
-      - runner-net
-    restart: unless-stopped
+
+  runner-cpp:
+    <<: *runner-base
+    build:
+      context: .
+      dockerfile: runner/Dockerfile.cpp
+    image: duck-runner-cpp
+    environment:
+      PORT: "4000"
+      RUNNER_LANG: "cpp"
+      RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
+
+  runner-javascript:
+    <<: *runner-base
+    build:
+      context: .
+      dockerfile: runner/Dockerfile.javascript
+    image: duck-runner-javascript
+    environment:
+      PORT: "4000"
+      RUNNER_LANG: "javascript"
+      RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
+
+  runner-python:
+    <<: *runner-base
+    build:
+      context: .
+      dockerfile: runner/Dockerfile.python
+    image: duck-runner-python
+    environment:
+      PORT: "4000"
+      RUNNER_LANG: "python"
+      RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
+
+  runner-go:
+    <<: *runner-base
+    build:
+      context: .
+      dockerfile: runner/Dockerfile.go
+    image: duck-runner-go
+    environment:
+      PORT: "4000"
+      RUNNER_LANG: "go"
+      RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
 
 networks:
   public:

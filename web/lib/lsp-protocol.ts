@@ -1,5 +1,3 @@
-import type { Lang } from "./data";
-
 export type DiagnosticSeverity = "error" | "warning" | "info" | "hint";
 
 export type LintDiagnostic = {

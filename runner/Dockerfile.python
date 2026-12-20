@@ -1,0 +1,21 @@
+# syntax=docker/dockerfile:1
+FROM python:3.12-slim
+
+ENV RUNNER_LANG="python"
+
+RUN pip install --no-cache-dir pytest==8.3.5 \
+    && useradd --create-home --uid 10001 --shell /usr/sbin/nologin runner
+
+WORKDIR /judge
+COPY judge /judge/judge
+COPY evaluator/v1.cases /judge/evaluator/v1.cases
+COPY evaluator/python/ /judge/evaluator/python/
+COPY public/wallet/v1/python/ /judge/public/wallet/v1/python/
+COPY runner/run_job.py /judge/run_job.py
+COPY runner/server.py /judge/server.py
+
+RUN chmod +x /judge/judge /judge/run_job.py /judge/server.py \
+    && chown -R runner:runner /judge
+
+USER runner
+ENTRYPOINT ["python3", "/judge/server.py"]

@@ -3,10 +3,11 @@ import { Brand } from "./brand";
 import SolutionEditor from "./solution-editor";
 import { useState, useEffect, useRef, useMemo } from "react";
 import { SignOutButton } from "./auth-buttons";
+import { useToast } from "./toast";
 import { mergeDiagnostics, type LintDiagnostic } from "../lib/lsp-protocol";
+import type { Submission } from "../lib/db";
 import type { LspStatus } from "./lsp-client";
 import {
-  Boxes,
   AlertCircle,
   ArrowRight,
   ArrowLeft,
@@ -14,19 +15,13 @@ import {
   Download,
   GitBranch,
   CheckCircle2,
-  History,
   UserRound,
   LayoutGrid,
   Search,
   Code2,
-  Save,
-  Clock3,
   Play,
   Send,
-  LockKeyhole,
-  FileCode2,
   BookOpen,
-  ExternalLink,
 } from "lucide-react";
 import {
   catalog,
@@ -43,12 +38,12 @@ export default function Dashboard({
   view,
   id,
   runs,
+  submissions = [],
   link,
   demo,
   anonymousDemo,
   login,
   name,
-  email,
   image,
   slug,
   spec,
@@ -56,18 +51,19 @@ export default function Dashboard({
   view: string;
   id?: string;
   runs: Run[];
+  submissions?: Submission[];
   link?: Repo;
   demo: boolean;
   anonymousDemo: boolean;
   login: string;
   name?: string;
-  email?: string;
   image?: string;
   slug: string;
   spec: string;
 }) {
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
+  const [openSubmissionId, setOpenSubmissionId] = useState<string | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -90,7 +86,10 @@ export default function Dashboard({
   const [level, setLevel] = useState("");
   const [filter, setFilter] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const toast = useToast();
+  const setError = (message: string) => {
+    if (message) toast.error(message);
+  };
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [selected, select] = useState("");
   const [branch, setBranch] = useState("main");
@@ -98,7 +97,6 @@ export default function Dashboard({
   const [draftState, setDraftState] = useState<
     "loading" | "saved" | "unsaved" | "error"
   >("loading");
-  const [saving, setSaving] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [published, setPublished] = useState<{
     sha: string;
@@ -119,8 +117,10 @@ export default function Dashboard({
       scenarioIds: string[];
     } | null;
   } | null>(null);
-  const [updated, setUpdated] = useState("");
-  const [checking, setChecking] = useState(false);
+
+  const [compilerConnected, setCompilerConnected] = useState<boolean | null>(
+    null,
+  );
   const [running, setRunning] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [consoleResult, setConsoleResult] = useState<{
@@ -186,7 +186,6 @@ export default function Dashboard({
         const saved = draftResponse.ok ? await draftResponse.json() : null;
         if (!alive) return;
         setSource(saved?.draft?.source ?? starter.source);
-        setUpdated(saved?.draft?.updated ?? "");
         setDraftState(saved?.draft ? "saved" : "unsaved");
       } catch {
         if (alive) setDraftState("error");
@@ -196,47 +195,6 @@ export default function Dashboard({
       alive = false;
     };
   }, [view, id, lang]);
-  async function saveDraft() {
-    setSaving(true);
-    setError("");
-    try {
-      const response = await fetch("/api/draft", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ problem: "wallet", version: "1", lang, source }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Draft could not be saved");
-      setUpdated(result.updated);
-      setDraftState("saved");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Draft could not be saved");
-      setDraftState("error");
-    } finally {
-      setSaving(false);
-    }
-  }
-  async function runCompilerCheck() {
-    setChecking(true);
-    setError("");
-    try {
-      const response = await fetch("/api/check", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ lang, source }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Code check failed.");
-      setCompilerDiagnostics(result.diagnostics ?? []);
-      setCheckEngine(result.engine ?? "");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Code check failed.");
-    } finally {
-      setChecking(false);
-    }
-  }
   async function runSampleTests() {
     setRunning(true);
     setError("");
@@ -296,7 +254,7 @@ export default function Dashboard({
     try {
       const response = await fetch("/api/publish", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "app lication/json" },
         body: JSON.stringify({ problem: "wallet", version: "1", lang, source }),
       });
       const result = await response.json();
@@ -408,6 +366,34 @@ export default function Dashboard({
     "git commit -m 'Implement Digital Wallet'",
     "git push origin " + (link?.branch ?? "main"),
   ].join("\n");
+  useEffect(() => {
+    if (view !== "problem" || id !== "wallet") return;
+    let alive = true;
+    async function pingCompiler() {
+      try {
+        const res = await fetch(
+          `/api/run?lang=${encodeURIComponent(lang)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok) {
+          if (alive) setCompilerConnected(false);
+          return;
+        }
+        const data = (await res.json()) as { connected?: boolean };
+        if (alive) setCompilerConnected(Boolean(data.connected));
+      } catch {
+        if (alive) setCompilerConnected(false);
+      }
+    }
+    setCompilerConnected(null);
+    pingCompiler();
+    const timer = setInterval(pingCompiler, 15_000);
+    return () => {
+      alive = false;
+      clearInterval(timer);
+    };
+  }, [view, id, lang]);
+
   function selectLanguage(nextLang: Lang) {
     setLang(nextLang);
     setLspDiagnostics([]);
@@ -424,14 +410,6 @@ export default function Dashboard({
           <a href="/app">
             <LayoutGrid />
             Practice
-          </a>
-          <a href="/app/history">
-            <History />
-            History
-          </a>
-          <a href="/app/profile">
-            <UserRound />
-            Profile
           </a>
         </nav>
         {!anonymousDemo && (
@@ -625,15 +603,20 @@ export default function Dashboard({
                       </small>
                       <h2>Solution workspace</h2>
                     </div>
-                    <span className={`save-state ${draftState}`}>
+                    <span
+                      className={`compiler-state ${compilerConnected === true
+                        ? "connected"
+                        : compilerConnected === false
+                          ? "disconnected"
+                          : "checking"
+                        }`}
+                    >
                       <i />
-                      {draftState === "loading"
-                        ? "Loading starter"
-                        : draftState === "saved"
-                          ? "Draft saved"
-                          : draftState === "error"
-                            ? "Not saved"
-                            : "Unsaved changes"}
+                      {compilerConnected === true
+                        ? "Connected"
+                        : compilerConnected === false
+                          ? "Disconnected"
+                          : "Checking…"}
                     </span>
                   </div>
                   <div
@@ -726,29 +709,10 @@ export default function Dashboard({
                       {lspStatus === "unavailable" && lspMessage && (
                         <p className="lsp-message">{lspMessage}</p>
                       )}
-                      <p className="execution-note">
-                        These are editor/compiler diagnostics, not sample or
-                        full-suite test results.
-                      </p>
                     </div>
                   )}
                   <div className="editor-actions">
-                    <span className="draft-meta">
-                      <Clock3 />
-                      {updated
-                        ? `Last saved ${new Date(updated).toLocaleString()}`
-                        : "Private draft · not saved yet"}
-                    </span>
                     <div className="editor-btn-group">
-                      <button
-                        type="button"
-                        className="quiet"
-                        disabled={checking || running || submitting || draftState === "loading"}
-                        onClick={runCompilerCheck}
-                      >
-                        <FileCode2 />
-                        {checking ? "Checking…" : "Check code"}
-                      </button>
                       <button
                         type="button"
                         className="quiet"
@@ -761,19 +725,6 @@ export default function Dashboard({
                       </button>
                       <button
                         type="button"
-                        className="quiet"
-                        disabled={
-                          saving ||
-                          draftState === "loading" ||
-                          draftState === "error"
-                        }
-                        onClick={saveDraft}
-                      >
-                        <Save />
-                        {saving ? "Saving…" : "Save draft"}
-                      </button>
-                      <button
-                        type="button"
                         className="btn btn-submit"
                         aria-label="Submit to the full 13-scenario test suite"
                         disabled={submitting || running || draftState === "loading"}
@@ -783,7 +734,68 @@ export default function Dashboard({
                         {submitting ? "Submitting…" : "Submit full suite"}
                       </button>
                     </div>
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={
+                        demo ||
+                        publishing ||
+                        draftState === "loading" ||
+                        lintErrors.length > 0
+                      }
+                      onClick={publishDraft}
+                    >
+                      <GitBranch />
+                      {publishing ? "Publishing…" : "Publish to GitHub"}
+                    </button>
                   </div>
+                  {published && (
+                    <div className="publish-status">
+                      <GitBranch />
+                      <span>
+                        Pushed{" "}
+                        {published.url ? (
+                          <a
+                            href={published.url}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            <code>{published.sha.slice(0, 9)}</code>
+                          </a>
+                        ) : (
+                          <code>{published.sha.slice(0, 9)}</code>
+                        )}
+                        {workflowRun && (
+                          <>
+                            {" · "}
+                            {workflowRun.status === "completed"
+                              ? workflowRun.report
+                                ? `${workflowRun.report.verdict} · ${workflowRun.report.passed}/${workflowRun.report.total} scenarios passed`
+                                : workflowRun.conclusion === "success"
+                                  ? "Checks passed"
+                                  : `Checks ${workflowRun.conclusion ?? "failed"}`
+                              : workflowRun.status === "permission_required"
+                                ? workflowRun.name
+                                : workflowRun.status === "none"
+                                  ? "Waiting for workflow…"
+                                  : `Workflow ${workflowRun.status.replace("_", " ")}…`}
+                            {workflowRun.html_url && (
+                              <>
+                                {" "}
+                                <a
+                                  href={workflowRun.html_url}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                >
+                                  View run
+                                </a>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </span>
+                    </div>
+                  )}
                   {(running || submitting || consoleResult) && (
                     <div className="test-console" aria-live="polite">
                       <div className="console-head">
@@ -839,87 +851,6 @@ export default function Dashboard({
                       ) : null}
                     </div>
                   )}
-                  {error && <p role="alert">{error}</p>}
-                  <div className="publish-box">
-                    <GitBranch />
-                    <div>
-                      <strong>Commit solution to GitHub</strong>
-                      <p>
-                        {demo
-                          ? "Available in live mode. This is separate from sample runs and full-suite submissions in Duck."
-                          : lintErrors.length > 0
-                            ? `Fix ${lintErrors.length} reported compiler/language-server error(s) above before publishing.`
-                            : `Commits ${files[lang]} to the connected repository. Any matching GitHub Actions workflow reports separately.`}
-                      </p>
-                      {published && (
-                        <div>
-                          <p>
-                            Pushed{" "}
-                            {published.url ? (
-                              <a
-                                href={published.url}
-                                target="_blank"
-                                rel="noreferrer"
-                              >
-                                <code>{published.sha.slice(0, 9)}</code>
-                              </a>
-                            ) : (
-                              <code>{published.sha.slice(0, 9)}</code>
-                            )}
-                            {workflowRun && (
-                              <>
-                                {" · "}
-                                {workflowRun.status === "completed"
-                                  ? workflowRun.report
-                                    ? `${workflowRun.report.verdict} · ${workflowRun.report.passed}/${workflowRun.report.total} scenarios passed`
-                                    : workflowRun.conclusion === "success"
-                                      ? "Checks passed"
-                                      : `Checks ${workflowRun.conclusion ?? "failed"}`
-                                  : workflowRun.status === "permission_required"
-                                    ? workflowRun.name
-                                    : workflowRun.status === "none"
-                                      ? "Waiting for workflow (ensure .github/workflows exists on this branch)…"
-                                      : `Workflow ${workflowRun.status.replace("_", " ")}…`}
-                                {workflowRun.html_url && (
-                                  <>
-                                    {" "}
-                                    <a
-                                      href={workflowRun.html_url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                    >
-                                      View run
-                                    </a>
-                                  </>
-                                )}
-                              </>
-                            )}
-                          </p>
-                          {workflowRun?.report?.failedIds?.length ? (
-                            <p>
-                              Failed scenarios:{" "}
-                              <code>
-                                {workflowRun.report.failedIds.join(", ")}
-                              </code>
-                            </p>
-                          ) : null}
-                        </div>
-                      )}
-                    </div>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={
-                        demo ||
-                        publishing ||
-                        draftState === "loading" ||
-                        lintErrors.length > 0
-                      }
-                      onClick={publishDraft}
-                    >
-                      {publishing ? "Publishing…" : "Publish to GitHub"} <ArrowRight />
-                    </button>
-                  </div>
                 </div>
                 <aside className="problem-sidebar">
                   <article>
@@ -961,21 +892,21 @@ export default function Dashboard({
                   </article>
                   <article>
                     <small>
-                      <Download /> STARTER FILE
+                      <Download /> STARTER PROJECT
                     </small>
                     <p>
-                      Prefer a local editor? Download the starter and public
-                      tests.
+                      Prefer a local editor? Download the complete{" "}
+                      {languages[lang]} project folder and public tests.
                     </p>
                     <a
                       className="btn quiet full-width"
                       download
                       href={`/api/starter/${lang}`}
                     >
-                      <Download /> Download {languages[lang]} starter
+                      <Download /> Download {languages[lang]} folder
                     </a>
                     <p>
-                      <code>{files[lang]}</code>
+                      <code>digital-wallet-{lang}.zip</code>
                     </p>
                   </article>
                   <article className="panel">
@@ -1081,7 +1012,6 @@ export default function Dashboard({
                         )}
                       </>
                     )}
-                    {error && <p role="alert">{error}</p>}
                   </article>
                 </aside>
               </section>
@@ -1143,7 +1073,7 @@ export default function Dashboard({
                         Edit <code>{files[lang]}</code> in your IDE.
                       </p>
                     </article>
-                      <article>
+                    <article>
                       <small>03 / Work locally</small>
                       <p>
                         Use a fresh personal GitHub repo with a README and an
@@ -1192,19 +1122,88 @@ export default function Dashboard({
           <section className="grid">
             <article>
               <small>Submissions</small>
-              <h2>{runs.length}</h2>
+              <h2>{submissions.length}</h2>
             </article>
             <article>
               <small>Accepted</small>
-              <h2>{accepted.length}</h2>
+              <h2>{submissions.filter((s) => s.verdict === "ACCEPTED").length}</h2>
             </article>
             <article>
               <small>Languages tried</small>
-              <h2>{new Set(runs.map((r) => r.lang)).size} / 5</h2>
+              <h2>{new Set(submissions.map((s) => s.lang)).size} / 5</h2>
             </article>
           </section>
-          <h2>Recent activity</h2>
-          {recent(runs.slice(0, 4))}
+          <h2>Submitted solutions</h2>
+          {submissions.length ? (
+            <div className="submission-list">
+              {submissions.map((sub) => {
+                const isOpen = openSubmissionId === sub.id;
+                let fileEntries: [string, string][] = [];
+                if (sub.files) {
+                  try {
+                    fileEntries = Object.entries(
+                      JSON.parse(sub.files) as Record<string, string>,
+                    );
+                  } catch {
+                    fileEntries = [[files[sub.lang], sub.source]];
+                  }
+                } else {
+                  fileEntries = [[files[sub.lang], sub.source]];
+                }
+                return (
+                  <article key={sub.id} className="submission-card">
+                    <div className="submission-row">
+                      <div>
+                        <strong>
+                          Digital Wallet · {languages[sub.lang]} (
+                          <code>{files[sub.lang]}</code>)
+                        </strong>
+                        <p>
+                          {sub.passed}/{sub.total} scenarios passed ·{" "}
+                          {sub.created.slice(0, 16).replace("T", " ")} UTC
+                        </p>
+                      </div>
+                      <div className="submission-actions">
+                        <span
+                          className={
+                            sub.verdict === "ACCEPTED" ? "badge" : "badge warn"
+                          }
+                        >
+                          {sub.verdict.replaceAll("_", " ")}
+                        </span>
+                        <button
+                          type="button"
+                          className="quiet"
+                          onClick={() =>
+                            setOpenSubmissionId(isOpen ? null : sub.id)
+                          }
+                        >
+                          {isOpen ? "Hide code" : "View code"}
+                        </button>
+                      </div>
+                    </div>
+                    {isOpen && (
+                      <div className="submission-files">
+                        {fileEntries.map(([fname, code]) => (
+                          <div key={fname} className="submission-file">
+                            <div className="submission-file-head">
+                              <code>{fname}</code>
+                            </div>
+                            <pre className="submission-code">{code}</pre>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+            </div>
+          ) : (
+            <article>
+              No submissions yet.{" "}
+              <a href="/app/problem/wallet">Submit Digital Wallet →</a>
+            </article>
+          )}
         </>
       )}
       {view === "history" && !run && (

@@ -48,6 +48,7 @@ export default async function Page({
   }
   const { path = [] } = await params;
   const runs = await db().list(who.user);
+  const submissions = await db().listSubmissions(who.user);
   const link = await db().mine(who.user);
   const [view = "home", id] = path;
   if (
@@ -63,12 +64,12 @@ export default async function Page({
         view,
         id,
         runs,
+        submissions,
         link,
         demo,
         anonymousDemo,
         login: who.login,
         name: who.name,
-        email: who.email,
         image: who.image,
         slug: process.env.GITHUB_APP_SLUG ?? "",
         spec:

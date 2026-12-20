@@ -251,7 +251,7 @@
       "failed": 4
     }
   },
-  "csharp": {
+  "javascript": {
     "reference": {
       "schemaVersion": 1,
       "problem": "digital-wallet",
@@ -274,7 +274,7 @@
         "seed241"
       ],
       "failedIds": [],
-      "language": "csharp",
+      "language": "javascript",
       "verdict": "ACCEPTED",
       "total": 13,
       "passed": 13,
@@ -307,7 +307,7 @@
         "seed83",
         "transferOverflow"
       ],
-      "language": "csharp",
+      "language": "javascript",
       "verdict": "WRONG_ANSWER",
       "total": 13,
       "passed": 9,

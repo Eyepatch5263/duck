@@ -9,7 +9,7 @@ or reference implementation changes.
 | --- | --- | --- |
 | Java | `v1/reference/java/Solution.java` | `v1/users/<github-login>/java/Solution.java` |
 | C++17 | `v1/reference/cpp/solution.hpp` | `v1/users/<github-login>/cpp/solution.hpp` |
-| C# | `v1/reference/csharp/Solution.cs` | `v1/users/<github-login>/csharp/Solution.cs` |
+| JavaScript | `v1/reference/javascript/Solution.js` | `v1/users/<github-login>/javascript/Solution.js` |
 | Python | `v1/reference/python/solution.py` | `v1/users/<github-login>/python/solution.py` |
 | Go | `v1/reference/go/solution.go` | `v1/users/<github-login>/go/solution.go` |
 

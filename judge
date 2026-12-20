@@ -66,7 +66,7 @@ LANGUAGES = {
     "java": None,
     "python": ("solution.py", "test_wallet.py", ["wallet.py"]),
     "cpp": ("solution.hpp", "tests.cpp", ["wallet.hpp", "CMakeLists.txt"]),
-    "csharp": ("Solution.cs", "Tests.cs", ["Wallet.cs", "Wallet.csproj"]),
+    "javascript": ("Solution.js", "wallet.test.mjs", ["wallet.mjs", "package.json"]),
     "go": ("solution.go", "wallet_test.go", ["wallet.go", "go.mod"]),
 }
 
@@ -133,9 +133,11 @@ def native(lang, name, work):
     elif lang == "python":
         require("python3", "-m", "pytest", "--version")
         compiler = ["python3", "-m", "py_compile", solution]
+    elif lang == "javascript":
+        require("node", "--version")
+        compiler = ["node", "--check", solution]
     else:
-        require("dotnet", "restore")
-        compiler = ["dotnet", "build", "--no-restore"]
+        raise RuntimeError("Unsupported language")
 
     build = process(compiler, cwd=work, capture_output=True, text=True, timeout=240)
     if build.returncode:
@@ -149,9 +151,15 @@ def native(lang, name, work):
         code = run(work, "./build/check_wallet", "--gtest_output=xml:results.xml")
     elif lang == "python":
         code = run(work, "python3", "-m", "pytest", "-q", "--junitxml=results.xml")
-    elif lang == "csharp":
-        code = run(work, "dotnet", "test", "--no-build", "--results-directory", ".",
-                   "--logger", "trx;LogFileName=results.xml")
+    elif lang == "javascript":
+        code = run(
+            work,
+            "node",
+            "--test",
+            "--test-reporter=junit",
+            "--test-reporter-destination=results.xml",
+            "wallet.test.mjs",
+        )
     else:
         proc = process(["go", "tool", "test2json", "-t", "./wallet.test", "-test.v=test2json"], cwd=work,
                               capture_output=True, text=True, timeout=240)
@@ -170,17 +178,21 @@ def native(lang, name, work):
             print(proc.stderr, file=sys.stderr)
         total, failed = len(outcomes), outcomes.count("fail")
 
-    if lang == "csharp":
-        results = ET.parse(work / "results.xml").findall(".//{*}UnitTestResult")
-        for result in results:
-            if result.get("outcome") == "Failed":
-                failures.append(case_id(result.get("testName", "")))
-        outcomes = [r.get("outcome") for r in results]
-        if set(outcomes) - {"Passed", "Failed"}:
-            raise RuntimeError("Unexpected TRX outcome")
-        total, failed = len(results), outcomes.count("Failed")
-    elif lang != "go":
-        report = ET.parse(work / "results.xml")
+    if lang != "go":
+        results_path = work / "results.xml"
+        if not results_path.exists():
+            expected_ids = [
+                line[1:-1]
+                for line in (ROOT / "evaluator/v1.cases").read_text().splitlines()
+                if line.startswith("[")
+            ]
+            failures.extend(expected_ids)
+            print(
+                f"Test runner aborted before writing results.xml (exit code {code}).",
+                file=sys.stderr,
+            )
+            return "WRONG_ANSWER", len(expected_ids), len(expected_ids)
+        report = ET.parse(results_path)
         tests = report.findall(".//testcase")
         if report.findall(".//error") or report.findall(".//skipped"):
             raise RuntimeError("Test suite error")
@@ -206,7 +218,7 @@ if __name__ == "__main__":
     if len(args) == 1:
         args.insert(0, "java")
     if len(args) != 2 or args[0] not in LANGUAGES or (args[1] not in ("reference", "wrong", "broken") and not (args[0] == "python" and args[1] in ("alternate", "reversed", "precedence"))):
-        sys.exit("usage: ./judge [java|cpp|csharp|python|go] reference|wrong|broken")
+        sys.exit("usage: ./judge [java|cpp|javascript|python|go] reference|wrong|broken")
     lang, name = args
     failures = []
     scenarios = []

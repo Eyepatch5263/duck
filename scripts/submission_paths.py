@@ -5,7 +5,7 @@ import re
 LANGUAGES = {
     "java": ("Solution.java", "evaluator/reference/Solution.java"),
     "cpp": ("solution.hpp", "evaluator/cpp/reference.hpp"),
-    "csharp": ("Solution.cs", "evaluator/csharp/reference.cs"),
+    "javascript": ("Solution.js", "evaluator/javascript/reference.js"),
     "python": ("solution.py", "evaluator/python/reference.py"),
     "go": ("solution.go", "evaluator/go/reference.go"),
 }

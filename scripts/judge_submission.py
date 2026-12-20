@@ -39,7 +39,7 @@ def safe_source(candidate_root: Path, relative: str) -> Path:
 
 def clean_environment(home: Path, tmp: Path) -> dict[str, str]:
     """Pass only toolchain locations, not GitHub/action or user credentials."""
-    keep = ("PATH", "JAVA_HOME", "DOTNET_ROOT")
+    keep = ("PATH", "JAVA_HOME")
     env = {key: os.environ[key] for key in keep if os.environ.get(key)}
     env.update(
         {
@@ -47,10 +47,6 @@ def clean_environment(home: Path, tmp: Path) -> dict[str, str]:
             "TMPDIR": str(tmp),
             "GOCACHE": str(home / "go-cache"),
             "GOMODCACHE": str(home / "go-mod"),
-            "NUGET_PACKAGES": str(home / ".nuget" / "packages"),
-            "DOTNET_CLI_HOME": str(home / ".dotnet"),
-            "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
-            "DOTNET_NOLOGO": "1",
             "CI": "true",
             "LANG": "C.UTF-8",
             "LC_ALL": "C.UTF-8",

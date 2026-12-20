@@ -27,10 +27,6 @@ function safeChildEnv(workspacePath: string): NodeJS.ProcessEnv {
     GOCACHE: join(workspacePath, ".gocache"),
     GOMODCACHE: join(workspacePath, ".gomodcache"),
     GOPROXY: "off",
-    DOTNET_ROOT: process.env.DOTNET_ROOT,
-    DOTNET_CLI_HOME: join(workspacePath, ".dotnet"),
-    DOTNET_CLI_TELEMETRY_OPTOUT: "1",
-    NUGET_PACKAGES: join(workspacePath, ".nuget"),
     PYRIGHT_PYTHON_GLOBAL_SITE_PACKAGES: "true",
   };
 }
@@ -88,13 +84,12 @@ export function commandForLanguage(lang: Lang, workspacePath: string): LspComman
       args: ["--stdio"],
     };
   }
-  if (lang === "csharp") {
+  if (lang === "javascript") {
     return {
       ...common,
       command:
-        process.env.ROSLYN_LANGUAGE_SERVER ??
-        "/opt/roslyn/roslyn-language-server",
-      args: ["--stdio", "--telemetryLevel", "off"],
+        process.env.TS_LANGUAGE_SERVER ?? "typescript-language-server",
+      args: ["--stdio"],
     };
   }
   return {

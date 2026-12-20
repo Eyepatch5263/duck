@@ -1,31 +1,49 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { zipSync } from "fflate";
+import { languages, type Lang } from "../../../../lib/data";
 import { session } from "../../../../lib/session";
-const manifest = {
-  java: ["Wallet.java", "Solution.java", "Example.java"],
-  cpp: ["CMakeLists.txt", "wallet.hpp", "solution.hpp", "tests.cpp"],
-  csharp: ["Wallet.csproj", "Solution.cs", "Wallet.cs", "Example.cs"],
-  go: ["go.mod", "wallet.go", "solution.go", "example_test.go"],
-  python: ["wallet.py", "solution.py", "test_example.py"],
-};
+
+const SKIP = new Set(["node_modules", "build", "target", ".git", "__pycache__"]);
+
+function collectDir(
+  dir: string,
+  prefix: string,
+  out: Record<string, Uint8Array>,
+) {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.name.startsWith(".") || SKIP.has(entry.name)) continue;
+    const full = join(dir, entry.name);
+    const rel = `${prefix}/${entry.name}`;
+    if (entry.isDirectory()) {
+      collectDir(full, rel, out);
+    } else if (entry.isFile()) {
+      out[rel] = readFileSync(full);
+    }
+  }
+}
+
 export async function GET(
   _: Request,
   { params }: { params: Promise<{ lang: string }> },
 ) {
   if (!(await session())) return new Response(null, { status: 401 });
   const { lang } = await params;
-  if (!Object.hasOwn(manifest, lang))
+  if (!Object.hasOwn(languages, lang)) {
     return new Response(null, { status: 404 });
-  const root = process.cwd() + "/../public/wallet/v1/";
-  const files: Record<string, Uint8Array> = {
-    "Wallet-v1.md": readFileSync(root + "README.md"),
+  }
+  const safeLang = lang as Lang;
+  const folderName = `digital-wallet-${safeLang}`;
+  const baseDir = resolve(process.cwd(), "../public/wallet/v1");
+  const archive: Record<string, Uint8Array> = {
+    [`${folderName}/README.md`]: readFileSync(join(baseDir, "README.md")),
   };
-  for (const name of manifest[lang as keyof typeof manifest])
-    files[name] = readFileSync(root + lang + "/" + name);
-  return new Response(new Uint8Array(zipSync(files)), {
+  collectDir(join(baseDir, safeLang), folderName, archive);
+
+  return new Response(new Uint8Array(zipSync(archive)), {
     headers: {
       "content-type": "application/zip",
-      "content-disposition": "attachment; filename=wallet-" + lang + ".zip",
+      "content-disposition": `attachment; filename=${folderName}.zip`,
       "cache-control": "private, no-store",
     },
   });

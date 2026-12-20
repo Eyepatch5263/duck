@@ -63,7 +63,7 @@ export function connectLspSession(
     const socket = new WebSocket(
       `${protocol}//${window.location.host}/api/lsp/connect/${encodeURIComponent(session.id)}`,
     );
-    const usesPullDiagnostics = session.lang === "csharp";
+    const usesPullDiagnostics = false;
     let settled = false;
     let initialized = false;
     let documentOpened = false;

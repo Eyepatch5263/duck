@@ -22,7 +22,7 @@ const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
 const languageIds: Record<Lang, string> = {
   java: "java",
   cpp: "cpp",
-  csharp: "csharp",
+  javascript: "javascript",
   python: "python",
   go: "go",
 };
@@ -30,7 +30,7 @@ const languageIds: Record<Lang, string> = {
 const displayNames: Record<Lang, string> = {
   java: "Java",
   cpp: "C++",
-  csharp: "C#",
+  javascript: "JavaScript",
   python: "Python",
   go: "Go",
 };
@@ -39,11 +39,11 @@ function monacoLanguageForFile(file: string, fallback: string) {
   if (file.endsWith(".java")) return "java";
   if (file.endsWith(".hpp") || file.endsWith(".cpp") || file.endsWith(".h"))
     return "cpp";
-  if (file.endsWith(".cs")) return "csharp";
+  if (file.endsWith(".js") || file.endsWith(".mjs")) return "javascript";
+  if (file.endsWith(".json")) return "json";
   if (file.endsWith(".py")) return "python";
   if (file.endsWith(".go")) return "go";
   if (file.endsWith(".md")) return "markdown";
-  if (file.endsWith(".csproj") || file.endsWith(".xml")) return "xml";
   if (file === "CMakeLists.txt") return "cmake";
   return fallback;
 }
@@ -200,8 +200,6 @@ export default function SolutionEditor({
   onLspStatus: (status: LspStatus, message?: string) => void;
 }) {
   const [documentUri, setDocumentUri] = useState("");
-  const [status, setStatus] = useState<LspStatus>("starting");
-  const [statusMessage, setStatusMessage] = useState("");
   const [theme, setTheme] = useState<EditorThemeId>("duck-light");
   const [explorerOpen, setExplorerOpen] = useState(true);
   const [projectFolder, setProjectFolder] = useState(`digital-wallet-${lang}`);
@@ -297,8 +295,6 @@ export default function SolutionEditor({
   callbackRef.current = { onDiagnostics, onLspStatus };
 
   function updateStatus(next: LspStatus, message = "") {
-    setStatus(next);
-    setStatusMessage(message);
     callbackRef.current.onLspStatus(next, message || undefined);
   }
 
@@ -414,24 +410,6 @@ export default function SolutionEditor({
   }
 
   const fallbackUri = `file:///duck-workspace/${encodeURIComponent(filename)}`;
-  const serverName =
-    lang === "go"
-      ? "gopls"
-      : lang === "cpp"
-        ? "clangd"
-        : lang === "python"
-          ? "Pyright"
-          : lang === "csharp"
-            ? "Roslyn"
-            : "JDT-LS";
-  const statusLabel =
-    status === "ready"
-      ? `${serverName} connected`
-      : status === "checking"
-        ? `${serverName} analyzing…`
-        : status === "starting"
-          ? `Starting ${serverName}…`
-          : "Live analysis unavailable";
 
   return (
     <div className="editor-shell" aria-label={`${filename} code editor`}>
@@ -466,13 +444,6 @@ export default function SolutionEditor({
             </option>
           ))}
         </select>
-        <span
-          className={`lsp-status ${status}`}
-          title={statusMessage || statusLabel}
-          aria-live="polite"
-        >
-          {statusLabel}
-        </span>
       </div>
       <div className={explorerOpen ? "editor-workspace" : "editor-workspace explorer-closed"}>
         {explorerOpen && (

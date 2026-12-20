@@ -2,7 +2,7 @@
 """Isolated Digital Wallet v1 runner entrypoint.
 
 Reads a JSON payload from stdin:
-  { "lang": "java|cpp|csharp|python|go", "source": "...", "mode": "sample|submit" }
+  { "lang": "java|cpp|javascript|python|go", "source": "...", "mode": "sample|submit" }
 
 Writes a JSON result to stdout. Designed to run inside a fresh ephemeral
 container with --network=none, --read-only, --cap-drop=ALL, strict memory/CPU/PID
@@ -30,14 +30,14 @@ SUBMIT_TIMEOUT_SECONDS = 90
 LANG_FILES = {
     "java": ("Solution.java", "evaluator/reference/Solution.java"),
     "cpp": ("solution.hpp", "evaluator/cpp/reference.hpp"),
-    "csharp": ("Solution.cs", "evaluator/csharp/reference.cs"),
+    "javascript": ("Solution.js", "evaluator/javascript/reference.js"),
     "python": ("solution.py", "evaluator/python/reference.py"),
     "go": ("solution.go", "evaluator/go/reference.go"),
 }
 
 
 def clean_env(home: Path, tmp: Path) -> dict[str, str]:
-    keep = ("PATH", "JAVA_HOME", "DOTNET_ROOT", "GOROOT", "MAVEN_REPO_LOCAL")
+    keep = ("PATH", "JAVA_HOME", "GOROOT", "MAVEN_REPO_LOCAL")
     env = {k: os.environ[k] for k in keep if os.environ.get(k)}
     env.update(
         {
@@ -46,10 +46,6 @@ def clean_env(home: Path, tmp: Path) -> dict[str, str]:
             "MAVEN_OPTS": "-Dmaven.repo.local=/opt/m2 -Duser.home=" + str(home),
             "GOCACHE": str(home / "go-cache"),
             "GOMODCACHE": str(home / "go-mod"),
-            "NUGET_PACKAGES": str(home / ".nuget" / "packages"),
-            "DOTNET_CLI_HOME": str(home / ".dotnet"),
-            "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
-            "DOTNET_NOLOGO": "1",
             "CI": "true",
             "LANG": "C.UTF-8",
             "LC_ALL": "C.UTF-8",
@@ -59,9 +55,9 @@ def clean_env(home: Path, tmp: Path) -> dict[str, str]:
 
 
 def apply_limits() -> None:
-    # Limit output file sizes written by untrusted code and core dumps.
+    # Disable core dumps; disk usage is already capped by the 256m /tmp tmpfs.
+    # (.NET CoreCLR's doublemapper uses large sparse files that trip RLIMIT_FSIZE.)
     resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    resource.setrlimit(resource.RLIMIT_FSIZE, (64 * 1024 * 1024, 64 * 1024 * 1024))
 
 
 def truncate(text: str, limit: int = MAX_OUTPUT_CHARS) -> str:
@@ -128,16 +124,17 @@ def run_sample(lang: str, source: str, started: float) -> dict:
                         "durationMs": int((time.monotonic() - started) * 1000),
                     }
                 res = run_cmd(["ctest", "--test-dir", "build", "--output-on-failure"], work, env, SAMPLE_TIMEOUT_SECONDS)
-            elif lang == "csharp":
-                res = run_cmd(["dotnet", "test", "--no-restore", "--verbosity", "minimal"], work, env, SAMPLE_TIMEOUT_SECONDS)
-                if res.returncode != 0 and ("error CS" in (res.stdout + res.stderr)):
+            elif lang == "javascript":
+                comp = run_cmd(["node", "--check", "Solution.js"], work, env, SAMPLE_TIMEOUT_SECONDS)
+                if comp.returncode != 0:
                     return {
                         "ok": False,
                         "mode": "sample",
                         "verdict": "COMPILE_ERROR",
-                        "output": truncate((res.stderr or res.stdout).strip()),
+                        "output": truncate((comp.stderr or comp.stdout).strip()),
                         "durationMs": int((time.monotonic() - started) * 1000),
                     }
+                res = run_cmd(["node", "--test", "example.test.mjs"], work, env, SAMPLE_TIMEOUT_SECONDS)
             elif lang == "python":
                 comp = run_cmd([sys.executable, "-m", "py_compile", "solution.py"], work, env, SAMPLE_TIMEOUT_SECONDS)
                 if comp.returncode != 0:

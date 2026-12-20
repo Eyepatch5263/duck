@@ -97,11 +97,11 @@ jobs:
         if: matrix.language == 'cpp'
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends cmake g++ libgtest-dev
 
-      - name: Set up .NET 8
-        if: matrix.language == 'csharp'
-        uses: actions/setup-dotnet@v4
+      - name: Set up Node 24
+        if: matrix.language == 'javascript'
+        uses: actions/setup-node@v4
         with:
-          dotnet-version: '8.0.x'
+          node-version: '24'
 
       - name: Set up Python and pytest
         if: matrix.language == 'python'

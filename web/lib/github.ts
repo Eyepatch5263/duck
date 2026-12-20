@@ -235,7 +235,7 @@ export async function publishToGitHub(
 const submissionBranches: Record<Lang, string> = {
   java: "submissions/java",
   cpp: "submissions/c++",
-  csharp: "submissions/c#",
+  javascript: "submissions/javascript",
   python: "submissions/python",
   go: "submissions/go",
 };

@@ -3,9 +3,24 @@ import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
 import { createHash, randomUUID } from "node:crypto";
-import { blocked, type Run, type Repo } from "./data";
+import { blocked, type Lang, type Run, type Repo } from "./data";
 
 import { d1Query, useD1 } from "./d1";
+
+export type Submission = {
+  id: string;
+  problem: string;
+  version: string;
+  lang: Lang;
+  source: string;
+  files?: string | null;
+  verdict: string;
+  passed: number;
+  total: number;
+  failed: number;
+  details: string;
+  created: string;
+};
 
 export function store(file: string, url?: string, remoteD1 = false) {
   const local = url || remoteD1 ? null : new DatabaseSync(file);
@@ -41,8 +56,13 @@ export function store(file: string, url?: string, remoteD1 = false) {
       "CREATE TABLE IF NOT EXISTS drafts (owner text not null,problem text not null,version text not null,lang text not null,source text not null,updated text not null,primary key(owner,problem,version,lang))",
     );
     await q(
-      "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
+      "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,files text,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
     );
+    try {
+      await q("ALTER TABLE submissions ADD COLUMN files text");
+    } catch {
+      // Column already exists.
+    }
     await q("CREATE INDEX IF NOT EXISTS recent ON runs(owner,created)");
   })();
   return {
@@ -106,10 +126,54 @@ export function store(file: string, url?: string, remoteD1 = false) {
       );
       return updated;
     },
+    async listSubmissions(owner: string) {
+      await ready;
+      if (remoteD1) {
+        await q(
+          "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,files text,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
+        );
+        try {
+          await q("ALTER TABLE submissions ADD COLUMN files text");
+        } catch {
+          // Column already exists.
+        }
+      }
+      return q<Submission>(
+        "select id,problem,version,lang,source,files,verdict,passed,total,failed,details,created from submissions where owner=? order by created desc",
+        owner,
+      );
+    },
+    async recordRun(
+      owner: string,
+      lang: string,
+      status: string,
+      details: string,
+    ) {
+      await ready;
+      const id = randomUUID();
+      const created = new Date().toISOString();
+      const sha = createHash("sha256")
+        .update(`${id}:${created}`)
+        .digest("hex")
+        .slice(0, 12);
+      await q(
+        "insert into runs(id,owner,repo,branch,problem,version,lang,sha,delivery,status,created,details) values(?,?,'sample','sandbox','wallet','1',?,?,?,?,?,?)",
+        id,
+        owner,
+        lang,
+        sha,
+        id,
+        status,
+        created,
+        details,
+      );
+      return id;
+    },
     async recordSubmission(
       owner: string,
       lang: string,
       source: string,
+      filesJson: string,
       verdict: string,
       passed: number,
       total: number,
@@ -119,8 +183,13 @@ export function store(file: string, url?: string, remoteD1 = false) {
       await ready;
       if (remoteD1) {
         await q(
-          "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
+          "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,files text,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
         );
+        try {
+          await q("ALTER TABLE submissions ADD COLUMN files text");
+        } catch {
+          // Column already exists.
+        }
       }
       const id = randomUUID();
       const created = new Date().toISOString();
@@ -129,11 +198,12 @@ export function store(file: string, url?: string, remoteD1 = false) {
         .digest("hex")
         .slice(0, 12);
       await q(
-        "insert into submissions(id,owner,problem,version,lang,source,verdict,passed,total,failed,details,created) values(?,?,'wallet','1',?,?,?,?,?,?,?,?)",
+        "insert into submissions(id,owner,problem,version,lang,source,files,verdict,passed,total,failed,details,created) values(?,?,'wallet','1',?,?,?,?,?,?,?,?,?)",
         id,
         owner,
         lang,
         source,
+        filesJson,
         verdict,
         String(passed),
         String(total),

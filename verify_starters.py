@@ -14,7 +14,7 @@ def run(*args):
 
 with tempfile.TemporaryDirectory() as folder:
     for lang, filename in (("java", "Solution.java"), ("cpp", "solution.hpp"),
-                           ("csharp", "Solution.cs"), ("python", "solution.py"),
+                           ("javascript", "Solution.js"), ("python", "solution.py"),
                            ("go", "solution.go")):
         print("Starter:", lang, flush=True)
         work = Path(folder) / lang
@@ -27,8 +27,8 @@ with tempfile.TemporaryDirectory() as folder:
         elif lang == "cpp":
             run("cmake", "-S", ".", "-B", "build")
             run("cmake", "--build", "build")
-        elif lang == "csharp":
-            run("dotnet", "build")
+        elif lang == "javascript":
+            run("node", "--check", "Solution.js")
         elif lang == "go":
             run("go", "test", "-run", "^$")
         else:
@@ -44,8 +44,8 @@ with tempfile.TemporaryDirectory() as folder:
         elif lang == "cpp":
             run("cmake", "--build", "build")
             run("ctest", "--test-dir", "build", "--output-on-failure")
-        elif lang == "csharp":
-            run("dotnet", "test", "--no-restore")
+        elif lang == "javascript":
+            run("node", "--test", "example.test.mjs")
         elif lang == "go":
             run("go", "test", "-count=1")
         else:

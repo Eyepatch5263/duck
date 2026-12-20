@@ -1,5 +1,6 @@
+import { db } from "../../../lib/db";
 import { languages, type Lang } from "../../../lib/data";
-import { executeInSandbox } from "../../../lib/runner";
+import { checkSandboxHealth, executeInSandbox } from "../../../lib/runner";
 import { session } from "../../../lib/session";
 
 export const runtime = "nodejs";
@@ -12,6 +13,22 @@ function validOrigin(request: Request) {
       ? `http://${host}`
       : process.env.APP_ORIGIN;
   return Boolean(origin && expected && origin === expected);
+}
+
+export async function GET(request: Request) {
+  const who = await session();
+  if (!who) {
+    return Response.json({ error: "Sign in required" }, { status: 401 });
+  }
+  const lang = new URL(request.url).searchParams.get("lang") as Lang | null;
+  if (!lang || !Object.hasOwn(languages, lang)) {
+    return Response.json({ error: "Unsupported language" }, { status: 400 });
+  }
+  const connected = await checkSandboxHealth(lang);
+  return Response.json(
+    { connected },
+    { headers: { "Cache-Control": "private, no-store" } },
+  );
 }
 
 export async function POST(request: Request) {
@@ -38,7 +55,19 @@ export async function POST(request: Request) {
       return Response.json({ error: "Invalid code payload" }, { status: 400 });
     }
 
+    await db().saveDraft(who.user, "wallet", "1", lang, body.source);
     const result = await executeInSandbox(lang, body.source, "sample");
+    await db().recordRun(
+      who.user,
+      lang,
+      result.verdict,
+      JSON.stringify({
+        mode: "sample",
+        verdict: result.verdict,
+        output: result.output,
+        durationMs: result.durationMs,
+      }),
+    );
     return Response.json(result, {
       headers: { "Cache-Control": "private, no-store" },
     });

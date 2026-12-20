@@ -1,0 +1,8 @@
+{
+  "name": "digital-wallet-js",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test example.test.mjs"
+  }
+}

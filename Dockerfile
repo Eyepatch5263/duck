@@ -6,18 +6,14 @@ ARG JDTLS_VERSION=1.64.0
 ARG GO_VERSION=1.27.5
 ARG GOPLS_VERSION=v0.25.0
 ARG PYRIGHT_VERSION=1.1.414
-ARG DOTNET_SDK_VERSION=10.0.405
-ARG ROSLYN_VERSION=5.13.0-1.26514.10
 
 ENV DEBIAN_FRONTEND=noninteractive \
     JAVA_HOME=/opt/java \
     GOROOT=/usr/local/go \
-    DOTNET_ROOT=/usr/share/dotnet \
     JDTLS_HOME=/opt/jdtls \
     JDTLS_PLUGINS=/opt/jdtls/plugins \
-    ROSLYN_LANGUAGE_SERVER=/opt/roslyn/roslyn-language-server \
     NEXT_TELEMETRY_DISABLED=1 \
-    PATH=/opt/roslyn:/usr/share/dotnet:/opt/java/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
+    PATH=/opt/java/bin:/usr/local/go/bin:/usr/local/bin:/usr/bin:/bin
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -69,28 +65,16 @@ RUN set -eux; \
     GOTOOLCHAIN=local GOBIN=/usr/local/bin go install "golang.org/x/tools/gopls@${GOPLS_VERSION}"; \
     gopls version
 
-# Pyright supplies pyright-langserver; the fixed npm package version is installed globally.
-RUN npm install --global --no-audit --no-fund "pyright@${PYRIGHT_VERSION}" \
-    && pyright --version
-
-# Microsoft-published SDK archive SHA-512, followed by the pinned Roslyn LSP prerelease tool.
-RUN set -eux; \
-    mkdir -p "${DOTNET_ROOT}" /opt/roslyn; \
-    curl -fsSL "https://builds.dotnet.microsoft.com/dotnet/Sdk/${DOTNET_SDK_VERSION}/dotnet-sdk-${DOTNET_SDK_VERSION}-linux-x64.tar.gz" -o /tmp/dotnet-sdk.tar.gz; \
-    echo '04194d97c08e371b9a91fa0617ad23dc6b228d3f7c776201c01af1433d569f95f3f30c88c6617c3bbc70f54eb8b4c4333a8b02bdb3ec80fb684dce54e2a37da5  /tmp/dotnet-sdk.tar.gz' | sha512sum -c -; \
-    tar -xzf /tmp/dotnet-sdk.tar.gz -C "${DOTNET_ROOT}"; \
-    rm /tmp/dotnet-sdk.tar.gz; \
-    dotnet tool install --tool-path /opt/roslyn roslyn-language-server --version "${ROSLYN_VERSION}"; \
-    chmod -R a+rX /opt/roslyn; \
-    chmod a+rx /opt/roslyn/roslyn-language-server; \
-    dotnet --version
+# Pyright and TypeScript/JavaScript language servers.
+RUN npm install --global --no-audit --no-fund "pyright@${PYRIGHT_VERSION}" typescript typescript-language-server \
+    && pyright --version \
+    && typescript-language-server --version
 
 RUN set -eux; \
     test -f /opt/jdtls/config_linux/config.ini; \
     test -n "$(find /opt/jdtls/plugins -maxdepth 1 -name 'org.eclipse.equinox.launcher_*.jar' -print -quit)"; \
-    test -x /opt/roslyn/roslyn-language-server; \
     command -v javac; command -v go; command -v gopls; command -v pyright-langserver; \
-    command -v clangd; command -v g++; command -v python3; command -v dotnet
+    command -v typescript-language-server; command -v clangd; command -v g++; command -v python3; command -v node
 
 WORKDIR /app/web
 COPY --chown=node:node web/package.json web/package-lock.json ./
