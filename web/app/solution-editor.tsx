@@ -607,7 +607,7 @@ export default function SolutionEditor({
                   : monacoLanguageForFile(activeFile, languageIds[lang])
               }
               value={activeValue}
-              height="500px"
+              height="100%"
               theme={theme}
               className="solution-monaco"
               wrapperProps={{ "aria-label": `${activeFile} Monaco editor` }}

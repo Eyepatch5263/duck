@@ -5,7 +5,7 @@ import { ArrowRight, LogOut } from "lucide-react";
 
 export function SignOutButton({
   className = "quiet",
-  label = "Sign out",
+  label = "Sign Out",
 }: {
   className?: string;
   label?: string;

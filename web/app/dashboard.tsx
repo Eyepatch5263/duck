@@ -12,14 +12,11 @@ import { useToast } from "./toast";
 import { mergeDiagnostics, type LintDiagnostic } from "../lib/lsp-protocol";
 import type { Submission } from "../lib/db";
 import type { EvaluationReport, PerformanceMetrics } from "../lib/runner";
-import type { LspStatus } from "./lsp-client";
 import {
-  AlertCircle,
   ArrowRight,
   ArrowLeft,
   ChevronDown,
   Download,
-  CheckCircle2,
   UserRound,
   LayoutGrid,
   Search,
@@ -221,12 +218,9 @@ export default function Dashboard({
     ok?: boolean;
   } | null>(null);
   const [lspDiagnostics, setLspDiagnostics] = useState<LintDiagnostic[]>([]);
-  const [lspStatus, setLspStatus] = useState<LspStatus>("starting");
-  const [lspMessage, setLspMessage] = useState("");
   const [compilerDiagnostics, setCompilerDiagnostics] = useState<
     LintDiagnostic[] | null
   >(null);
-  const [checkEngine, setCheckEngine] = useState("");
   const diagnostics = useMemo(
     () => mergeDiagnostics(lspDiagnostics, compilerDiagnostics ?? []),
     [lspDiagnostics, compilerDiagnostics],
@@ -402,9 +396,6 @@ export default function Dashboard({
     setLang(nextLang);
     setLspDiagnostics([]);
     setCompilerDiagnostics(null);
-    setCheckEngine("");
-    setLspStatus("starting");
-    setLspMessage("");
   }
   return (
     <main data-ready={ready} className={"workspace " + view}>
@@ -417,47 +408,47 @@ export default function Dashboard({
           </a>
         </nav>
         <div className="user-menu" ref={menuRef}>
-            <button
-              type="button"
-              className="user-pill"
-              aria-expanded={menuOpen}
-              aria-haspopup="menu"
-              onClick={() => setMenuOpen((v) => !v)}
-            >
-              {image ? (
-                <img
-                  className="avatar"
-                  src={image}
-                  alt={name || login}
-                  width={26}
-                  height={26}
-                />
-              ) : (
-                <span className="avatar avatar-fallback">
-                  {(name || login).slice(0, 1).toUpperCase()}
-                </span>
-              )}
-              <span>{name || login}</span>
-              <ChevronDown className="user-caret" />
-            </button>
-            {menuOpen && (
-              <div className="user-dropdown" role="menu">
-                <div className="user-dropdown-head">
-                  <strong>{name || login}</strong>
-                  <span>@{login}</span>
-                </div>
-                <a
-                  href="/app/profile"
-                  role="menuitem"
-                  onClick={() => setMenuOpen(false)}
-                >
-                  <UserRound />
-                  Profile
-                </a>
-                <SignOutButton className="user-dropdown-signout" />
-              </div>
+          <button
+            type="button"
+            className="user-pill"
+            aria-expanded={menuOpen}
+            aria-haspopup="menu"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            {image ? (
+              <img
+                className="avatar"
+                src={image}
+                alt={name || login}
+                width={26}
+                height={26}
+              />
+            ) : (
+              <span className="avatar avatar-fallback">
+                {(name || login).slice(0, 1).toUpperCase()}
+              </span>
             )}
-          </div>
+            <span>{name || login}</span>
+            <ChevronDown className="user-caret" />
+          </button>
+          {menuOpen && (
+            <div className="user-dropdown" role="menu">
+              <div className="user-dropdown-head">
+                <strong>{name || login}</strong>
+                <span>@{login}</span>
+              </div>
+              <a
+                href="/app/profile"
+                role="menuitem"
+                onClick={() => setMenuOpen(false)}
+              >
+                <UserRound />
+                Profile
+              </a>
+              <SignOutButton className="user-dropdown-signout" />
+            </div>
+          )}
+        </div>
       </header>
       {view === "home" && (
         <>
@@ -591,11 +582,7 @@ export default function Dashboard({
                         }`}
                     >
                       <i />
-                      {compilerConnected === true
-                        ? "Connected"
-                        : compilerConnected === false
-                          ? "Disconnected"
-                          : "Checking…"}
+
                     </span>
                   </div>
                   <div
@@ -633,45 +620,16 @@ export default function Dashboard({
                         setSource(value);
                         setDraftState("unsaved");
                         setLspDiagnostics([]);
-                        setLspStatus("checking");
-                        setLspMessage("");
                         setCompilerDiagnostics(null);
-                        setCheckEngine("");
                       }}
                       filename={mainFile}
                       onDiagnostics={setLspDiagnostics}
-                      onLspStatus={(status, message) => {
-                        setLspStatus(status);
-                        setLspMessage(message ?? "");
-                      }}
+                      onLspStatus={() => { }}
                     />
                   )}
-                  {draftState !== "loading" && (
-                    <div className="lint-panel" aria-live="polite">
-                      {diagnostics.length === 0 ? (
-                        <div
-                          className={
-                            lspStatus === "unavailable" && !checkEngine
-                              ? "lint-ok lint-muted"
-                              : "lint-ok"
-                          }
-                        >
-                          {lspStatus === "unavailable" && !checkEngine ? (
-                            <AlertCircle />
-                          ) : (
-                            <CheckCircle2 />
-                          )}
-                          <span>
-                            {checkEngine
-                              ? `Compiler check completed (${checkEngine}); no compiler diagnostics.`
-                              : lspStatus === "ready"
-                                ? "No live diagnostics reported."
-                                : lspStatus === "unavailable"
-                                  ? "Live feedback unavailable. Use Check code for compiler diagnostics."
-                                  : "Waiting for live language-server diagnostics…"}
-                          </span>
-                        </div>
-                      ) : (
+                  <div className="editor-actions">
+                    <div className="editor-diag-slot" aria-live="polite">
+                      {draftState !== "loading" && diagnostics.length > 0 && (
                         <ul className="lint-list">
                           {diagnostics.slice(0, 6).map((d, idx) => (
                             <li key={idx} className={`lint-item ${d.severity}`}>
@@ -691,12 +649,7 @@ export default function Dashboard({
                           )}
                         </ul>
                       )}
-                      {lspStatus === "unavailable" && lspMessage && (
-                        <p className="lsp-message">{lspMessage}</p>
-                      )}
                     </div>
-                  )}
-                  <div className="editor-actions">
                     <div className="editor-btn-group">
                       <button
                         type="button"
@@ -706,7 +659,7 @@ export default function Dashboard({
                         onClick={runSampleTests}
                       >
                         <Play />
-                        {running ? "Running…" : "Run samples"}
+                        {running ? "Running…" : "Run"}
                       </button>
                       <button
                         type="button"
@@ -716,7 +669,7 @@ export default function Dashboard({
                         onClick={submitSolution}
                       >
                         <Send />
-                        {submitting ? "Submitting…" : "Submit full suite"}
+                        {submitting ? "Submitting…" : "Submit"}
                       </button>
                     </div>
                   </div>
@@ -992,8 +945,10 @@ export default function Dashboard({
         </div>
       )}
       {view === "profile" && (
-        <>
-          <small>Profile</small>
+        <section className="profile-section">
+          <div className="eyebrow">
+            <span className="eyebrow-mark" /> PROFILE
+          </div>
           <div className="profile-head">
             {image ? (
               <img
@@ -1027,11 +982,16 @@ export default function Dashboard({
               <h2>{new Set(submissions.map((s) => s.lang)).size} / 5</h2>
             </article>
           </section>
-          <h2>Submitted solutions</h2>
+          <div className="profile-submissions-head">
+            <h2>Submitted solutions</h2>
+            <span>{submissions.length} total</span>
+          </div>
           {submissions.length ? (
             <div className="submission-list">
               {submissions.map((sub) => {
                 const isOpen = openSubmissionId === sub.id;
+                const probTitle =
+                  catalog.find((p) => p.id === sub.problem)?.title ?? sub.problem;
                 let fileEntries: [string, string][] = [];
                 if (sub.files) {
                   try {
@@ -1049,8 +1009,7 @@ export default function Dashboard({
                     <div className="submission-row">
                       <div>
                         <strong>
-                          Digital Wallet · {languages[sub.lang]} (
-                          <code>{files[sub.lang]}</code>)
+                          {probTitle} · {languages[sub.lang]}
                         </strong>
                         <p>
                           {sub.passed}/{sub.total} scenarios passed ·{" "}
@@ -1093,12 +1052,20 @@ export default function Dashboard({
               })}
             </div>
           ) : (
-            <article>
-              No submissions yet.{" "}
-              <a href="/app/problem/parking-lot">Submit Parking Lot →</a>
-            </article>
+            <div className="profile-empty">
+              <div>
+                <strong>No submissions yet</strong>
+                <p>
+                  Run the full deterministic suite on any problem to record your
+                  score, grade, and solution files here.
+                </p>
+              </div>
+              <a className="btn" href="/app/problem/parking-lot">
+                Start Parking Lot <ArrowRight />
+              </a>
+            </div>
           )}
-        </>
+        </section>
       )}
       {view === "history" && !run && (
         <>
@@ -1112,7 +1079,7 @@ export default function Dashboard({
           <a className="back" href="/app/history">
             <ArrowLeft /> All activity
           </a>
-          <h1>Digital Wallet</h1>
+          <h1>{catalog.find((p) => p.id === run.problem)?.title ?? run.problem}</h1>
           <p>
             v{run.version} · {languages[run.lang]} · {run.created}
           </p>
