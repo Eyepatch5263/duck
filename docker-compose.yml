@@ -22,54 +22,19 @@ x-runner-base: &runner-base
     retries: 3
     start_period: 5s
   networks:
+    - public
     - runner-net
   restart: unless-stopped
 
 services:
-  web:
-    build:
-      context: .
-      dockerfile: Dockerfile
-    image: duck-web
-    ports:
-      - "3000:3000"
-    env_file:
-      - ./web/.env
-    environment:
-      HOST: "0.0.0.0"
-      HOSTNAME: "0.0.0.0"
-      PORT: "3000"
-      RUNNER_JAVA_URL: "http://runner-java:4000"
-      RUNNER_CPP_URL: "http://runner-cpp:4000"
-      RUNNER_TYPESCRIPT_URL: "http://runner-typescript:4000"
-      RUNNER_PYTHON_URL: "http://runner-python:4000"
-      RUNNER_GO_URL: "http://runner-go:4000"
-      RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
-    depends_on:
-      runner-java:
-        condition: service_healthy
-      runner-cpp:
-        condition: service_healthy
-      runner-typescript:
-        condition: service_healthy
-      runner-python:
-        condition: service_healthy
-      runner-go:
-        condition: service_healthy
-    networks:
-      - public
-      - runner-net
-    dns:
-      - 1.1.1.1
-      - 8.8.8.8
-    restart: unless-stopped
-
   runner-java:
     <<: *runner-base
     build:
       context: .
       dockerfile: runner/Dockerfile.java
     image: duck-runner-java
+    ports:
+      - "127.0.0.1:4001:4000"
     environment:
       PORT: "4000"
       RUNNER_LANG: "java"
@@ -81,6 +46,8 @@ services:
       context: .
       dockerfile: runner/Dockerfile.cpp
     image: duck-runner-cpp
+    ports:
+      - "127.0.0.1:4002:4000"
     environment:
       PORT: "4000"
       RUNNER_LANG: "cpp"
@@ -92,6 +59,8 @@ services:
       context: .
       dockerfile: runner/Dockerfile.typescript
     image: duck-runner-typescript
+    ports:
+      - "127.0.0.1:4003:4000"
     environment:
       PORT: "4000"
       RUNNER_LANG: "typescript"
@@ -103,6 +72,8 @@ services:
       context: .
       dockerfile: runner/Dockerfile.python
     image: duck-runner-python
+    ports:
+      - "127.0.0.1:4004:4000"
     environment:
       PORT: "4000"
       RUNNER_LANG: "python"
@@ -114,10 +85,28 @@ services:
       context: .
       dockerfile: runner/Dockerfile.go
     image: duck-runner-go
+    ports:
+      - "127.0.0.1:4005:4000"
     environment:
       PORT: "4000"
       RUNNER_LANG: "go"
       RUNNER_TOKEN: "${RUNNER_TOKEN:-}"
+
+  lsp:
+    build:
+      context: .
+      dockerfile: lsp/Dockerfile
+    image: duck-lsp
+    ports:
+      - "127.0.0.1:4006:4006"
+    environment:
+      PORT: "4006"
+      LSP_TOKEN: "${LSP_TOKEN:-}"
+      APP_ORIGIN: "${APP_ORIGIN:-}"
+    networks:
+      - public
+      - runner-net
+    restart: unless-stopped
 
 networks:
   public:

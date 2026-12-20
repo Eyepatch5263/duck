@@ -36,6 +36,31 @@ export async function POST(request: Request) {
     ) {
       return Response.json({ error: "Invalid LSP workspace payload" }, { status: 400 });
     }
+    const lspUrl = process.env.LSP_URL?.trim().replace(/\/$/, "");
+    if (lspUrl) {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (process.env.LSP_TOKEN) headers.Authorization = `Bearer ${process.env.LSP_TOKEN}`;
+      const res = await fetch(`${lspUrl}/session`, {
+        method: "POST",
+        headers,
+        body: JSON.stringify({ user: who.user, lang, problem, source: body.source }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      });
+      const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+      if (!res.ok || typeof payload.id !== "string") {
+        return Response.json(
+          { error: (payload.error as string) || "Remote language server unavailable." },
+          { status: res.status === 429 ? 429 : 503, headers: { "Cache-Control": "private, no-store" } },
+        );
+      }
+      const wsBase = (process.env.LSP_WS_URL?.trim() || lspUrl.replace(/^http/i, "ws")).replace(/\/$/, "");
+      return Response.json(
+        { ...payload, wsUrl: `${wsBase}/connect/${encodeURIComponent(payload.id)}` },
+        { headers: { "Cache-Control": "private, no-store" } },
+      );
+    }
+
     const created = createLspSession(who.user, lang, body.source, problem);
     return Response.json(created, {
       headers: { "Cache-Control": "private, no-store" },
@@ -64,6 +89,19 @@ export async function DELETE(request: Request) {
     const body = await request.json();
     if (typeof body.id !== "string" || !/^[A-Za-z0-9_-]{20,32}$/.test(body.id)) {
       return Response.json({ error: "Invalid session id" }, { status: 400 });
+    }
+    const lspUrl = process.env.LSP_URL?.trim().replace(/\/$/, "");
+    if (lspUrl) {
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (process.env.LSP_TOKEN) headers.Authorization = `Bearer ${process.env.LSP_TOKEN}`;
+      await fetch(`${lspUrl}/session`, {
+        method: "DELETE",
+        headers,
+        body: JSON.stringify({ id: body.id }),
+        cache: "no-store",
+        signal: AbortSignal.timeout(5_000),
+      }).catch(() => {});
+      return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });
     }
     deleteLspSession(body.id, who.user);
     return Response.json({ ok: true }, { headers: { "Cache-Control": "no-store" } });

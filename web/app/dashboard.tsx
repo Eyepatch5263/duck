@@ -19,7 +19,6 @@ import {
   ArrowLeft,
   ChevronDown,
   Download,
-  GitBranch,
   CheckCircle2,
   UserRound,
   LayoutGrid,
@@ -38,10 +37,8 @@ import {
   catalog,
   languages,
   files,
-  tests,
   blocked,
   type Run,
-  type Repo,
   type Lang,
 } from "../lib/data";
 
@@ -123,26 +120,18 @@ export default function Dashboard({
   id,
   runs,
   submissions = [],
-  link,
-  demo,
-  anonymousDemo,
   login,
   name,
   image,
-  slug,
   spec,
 }: {
   view: string;
   id?: string;
   runs: Run[];
   submissions?: Submission[];
-  link?: Repo;
-  demo: boolean;
-  anonymousDemo: boolean;
   login: string;
   name?: string;
   image?: string;
-  slug: string;
   spec: string;
 }) {
   const [ready, setReady] = useState(false);
@@ -197,44 +186,20 @@ export default function Dashboard({
       document.removeEventListener("keydown", onKey);
     };
   }, [menuOpen]);
-  const [lang, setLang] = useState<Lang>(link?.lang ?? "java");
+  const [lang, setLang] = useState<Lang>("java");
   const [search, setSearch] = useState("");
   const [level, setLevel] = useState("");
   const [filter, setFilter] = useState("");
-  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const setError = (message: string) => {
     if (message) toast.error(message);
   };
-  const [repos, setRepos] = useState<Repo[] | null>(null);
-  const [selected, select] = useState("");
-  const [branch, setBranch] = useState("main");
   const [source, setSource] = useState("");
   const [mainFile, setMainFile] = useState(files[lang]);
   const [editedFiles, setEditedFiles] = useState<Record<string, string>>({});
   const [draftState, setDraftState] = useState<
     "loading" | "saved" | "unsaved" | "error"
   >("loading");
-  const [publishing, setPublishing] = useState(false);
-  const [published, setPublished] = useState<{
-    sha: string;
-    url: string;
-    branch?: string;
-  } | null>(null);
-  const [workflowRun, setWorkflowRun] = useState<{
-    status: string;
-    conclusion: string | null;
-    html_url: string | null;
-    name: string | null;
-    report?: {
-      verdict: string;
-      total: number;
-      passed: number;
-      failed: number;
-      failedIds: string[];
-      scenarioIds: string[];
-    } | null;
-  } | null>(null);
 
   const [compilerConnected, setCompilerConnected] = useState<boolean | null>(
     null,
@@ -266,7 +231,6 @@ export default function Dashboard({
     () => mergeDiagnostics(lspDiagnostics, compilerDiagnostics ?? []),
     [lspDiagnostics, compilerDiagnostics],
   );
-  const lintErrors = diagnostics.filter((d) => d.severity === "error");
   const problem = catalog.find((p) => p.id === id);
   const run = runs.find((r) => r.id === id);
   const detail = run && JSON.parse(run.details);
@@ -385,103 +349,13 @@ export default function Dashboard({
       setSubmitting(false);
     }
   }
-  async function publishDraft() {
-    setPublishing(true);
-    setError("");
-    setPublished(null);
-    setWorkflowRun(null);
-    try {
-      const response = await fetch("/api/publish", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          problem: problem?.id ?? "wallet",
-          version: "1",
-          lang,
-          source,
-        }),
-      });
-      const result = await response.json();
-      if (!response.ok)
-        throw new Error(result.error || "Could not publish to GitHub.");
-      setDraftState("saved");
-      setPublished({ sha: result.sha, url: result.url, branch: result.branch });
-    } catch (e) {
-      setError(
-        e instanceof Error ? e.message : "Could not publish to GitHub.",
-      );
-    } finally {
-      setPublishing(false);
-    }
-  }
-  useEffect(() => {
-    if (!published?.sha) return;
-    let alive = true;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let attempts = 0;
-    async function poll() {
-      if (!alive || !published?.sha) return;
-      try {
-        const res = await fetch(
-          `/api/publish?sha=${encodeURIComponent(published.sha)}`,
-          { cache: "no-store" },
-        );
-        if (res.ok && alive) {
-          const data = await res.json();
-          if (data.run) {
-            setWorkflowRun(data.run);
-            if (
-              data.run.status === "completed" ||
-              data.run.status === "permission_required"
-            )
-              return;
-          }
-        }
-      } catch {
-        // Ignore transient poll errors.
-      }
-      attempts += 1;
-      if (alive && attempts < 20) {
-        timer = setTimeout(poll, 3000);
-      }
-    }
-    poll();
-    return () => {
-      alive = false;
-      if (timer) clearTimeout(timer);
-    };
-  }, [published?.sha]);
-  async function action(action: string, example?: string) {
-    setBusy(true);
-    setError("");
-    try {
-      const res = await fetch("/api/action", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action, lang, example, repo: selected, branch }),
-      });
-      if (!res.ok) throw Error();
-      const result = await res.json();
-      if (result.repos) {
-        setRepos(result.repos);
-        select(result.repos[0]?.repo ?? "");
-      } else if (result.id) location.assign("/app/history/" + result.id);
-      else location.reload();
-    } catch {
-      setError(
-        "Request failed. Check your session, repository access and branch, then try again.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
   const recent = (list: Run[]) =>
     list.length ? (
       list.map((r) => (
         <a className="row" href={"/app/history/" + r.id} key={r.id}>
           <div>
             <p>
-              {r.repo === "demo" ? "Replay" : r.sha.slice(0, 9)} ·{" "}
+              {r.sha.slice(0, 9)} ·{" "}
               {r.created.slice(0, 16).replace("T", " ")} UTC
             </p>
           </div>
@@ -497,21 +371,7 @@ export default function Dashboard({
         <a href="/app/problem/parking-lot">Start Parking Lot →</a>
       </article>
     );
-  const repo = link?.fullname ?? "YOUR-USERNAME/YOUR-REPOSITORY";
-  const dir = repo.split("/")[1];
-  const commands = [
-    "git clone https://github.com/" + repo + ".git",
-    "cd " + dir,
-    "git switch " + (link?.branch ?? "main"),
-    "unzip ~/Downloads/wallet-" + lang + ".zip",
-    "# Implement " + files[lang],
-    tests[lang],
-    "git add .",
-    "git commit -m 'Implement Digital Wallet'",
-    "git push origin " + (link?.branch ?? "main"),
-  ].join("\n");
   useEffect(() => {
-    if (view !== "problem" || !problem) return;
     let alive = true;
     async function pingCompiler() {
       try {
@@ -556,8 +416,7 @@ export default function Dashboard({
             Practice
           </a>
         </nav>
-        {!anonymousDemo && (
-          <div className="user-menu" ref={menuRef}>
+        <div className="user-menu" ref={menuRef}>
             <button
               type="button"
               className="user-pill"
@@ -599,7 +458,6 @@ export default function Dashboard({
               </div>
             )}
           </div>
-        )}
       </header>
       {view === "home" && (
         <>
@@ -609,7 +467,7 @@ export default function Dashboard({
                 <span className="eyebrow-mark" /> YOUR PRACTICE SPACE
               </div>
               <h1>Choose a problem</h1>
-              <p>Ten design briefs. Digital Wallet is currently the runnable challenge.</p>
+              <p>33 system-design briefs with multi-package starters and UML diagrams.</p>
             </div>
             <div className="heading-stats">
               <div>
@@ -623,7 +481,7 @@ export default function Dashboard({
               </div>
               <i />
               <div>
-                <strong>01</strong>
+                <strong>{String(catalog.length).padStart(2, "0")}</strong>
                 <span>runnable</span>
               </div>
             </div>
@@ -861,68 +719,7 @@ export default function Dashboard({
                         {submitting ? "Submitting…" : "Submit full suite"}
                       </button>
                     </div>
-                    <button
-                      type="button"
-                      className="btn"
-                      disabled={
-                        demo ||
-                        publishing ||
-                        draftState === "loading" ||
-                        lintErrors.length > 0
-                      }
-                      onClick={publishDraft}
-                    >
-                      <GitBranch />
-                      {publishing ? "Publishing…" : "Publish to GitHub"}
-                    </button>
                   </div>
-                  {published && (
-                    <div className="publish-status">
-                      <GitBranch />
-                      <span>
-                        Pushed{" "}
-                        {published.url ? (
-                          <a
-                            href={published.url}
-                            target="_blank"
-                            rel="noreferrer"
-                          >
-                            <code>{published.sha.slice(0, 9)}</code>
-                          </a>
-                        ) : (
-                          <code>{published.sha.slice(0, 9)}</code>
-                        )}
-                        {workflowRun && (
-                          <>
-                            {" · "}
-                            {workflowRun.status === "completed"
-                              ? workflowRun.report
-                                ? `${workflowRun.report.verdict} · ${workflowRun.report.passed}/${workflowRun.report.total} scenarios passed`
-                                : workflowRun.conclusion === "success"
-                                  ? "Checks passed"
-                                  : `Checks ${workflowRun.conclusion ?? "failed"}`
-                              : workflowRun.status === "permission_required"
-                                ? workflowRun.name
-                                : workflowRun.status === "none"
-                                  ? "Waiting for workflow…"
-                                  : `Workflow ${workflowRun.status.replace("_", " ")}…`}
-                            {workflowRun.html_url && (
-                              <>
-                                {" "}
-                                <a
-                                  href={workflowRun.html_url}
-                                  target="_blank"
-                                  rel="noreferrer"
-                                >
-                                  View run
-                                </a>
-                              </>
-                            )}
-                          </>
-                        )}
-                      </span>
-                    </div>
-                  )}
                   {(running || submitting || consoleResult) && (
                     <div className="test-console" aria-live="polite">
                       <div className="console-head">
@@ -1109,189 +906,7 @@ export default function Dashboard({
                       <code>{problem.id}-{lang}.zip</code>
                     </p>
                   </article>
-                  <article className="panel">
-                    <small>
-                      02 / {demo ? "Try a demo push" : "Connect GitHub"}
-                    </small>
-                    {demo ? (
-                      <>
-                        <h3>No setup needed</h3>
-                        <p>
-                          Replay a previously verified {languages[lang]} run.
-                          Compare a correct wallet with one that debits too
-                          early. No repository is changed.
-                        </p>
-                        <button
-                          disabled={busy}
-                          onClick={() => action("replay", "reference")}
-                        >
-                          <GitBranch /> Demo push · Correct
-                        </button>
-                        <button
-                          className="quiet"
-                          disabled={busy}
-                          onClick={() => action("replay", "wrong")}
-                        >
-                          Demo push · Rollback bug
-                        </button>
-                      </>
-                    ) : (
-                      <>
-                        <p>
-                          Install the GitHub App on your personal account and
-                          choose selected repositories only. Use a dedicated
-                          repository with an existing branch.
-                        </p>
-                        <a
-                          className="btn"
-                          href={
-                            "https://github.com/apps/" +
-                            slug +
-                            "/installations/new"
-                          }
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          Install GitHub App
-                        </a>
-                        <button
-                          disabled={busy}
-                          className="quiet"
-                          onClick={() => action("choices")}
-                        >
-                          Refresh repositories
-                        </button>
-                        {repos &&
-                          (repos.length ? (
-                            <>
-                              <select
-                                aria-label="Repository"
-                                onChange={(e) => select(e.target.value)}
-                              >
-                                {repos.map((r) => (
-                                  <option key={r.repo} value={r.repo}>
-                                    {r.fullname}
-                                  </option>
-                                ))}
-                              </select>
-                              <label>
-                                Branch
-                                <input
-                                  value={branch}
-                                  onChange={(e) => setBranch(e.target.value)}
-                                />
-                              </label>
-                              <button
-                                disabled={busy}
-                                onClick={() => action("link")}
-                              >
-                                Link {languages[lang]} · Replace prior link
-                              </button>
-                            </>
-                          ) : (
-                            <p>No eligible personal repositories found.</p>
-                          ))}
-                        {link && (
-                          <>
-                            <p>
-                              {link.fullname} · {link.branch} ·{" "}
-                              {languages[link.lang]}
-                            </p>
-                            <button
-                              className="quiet"
-                              onClick={() => action("unlink")}
-                            >
-                              Unlink
-                            </button>
-                            {link.lang !== lang && (
-                              <p>
-                                Relink before pushing a different language.
-                              </p>
-                            )}
-                          </>
-                        )}
-                      </>
-                    )}
-                  </article>
                 </aside>
-              </section>
-              <section className="legacy-columns">
-                <section className="columns">
-                  <div>
-                    <article>
-                      <small>Wallet / Contract v1</small>
-                      <h2>Requirements</h2>
-                      <p>{problem.spec}</p>
-                      <div className="spec">
-                        {("Each instance" + spec)
-                          .trim()
-                          .split("\n\n")
-                          .map((block, i) => (
-                            <div key={i}>
-                              {block
-                                .split(/\n(?=- |[1-5]\.)/)
-                                .map((line, j) => (
-                                  <p key={j}>
-                                    {line
-                                      .replace(/^- /, "")
-                                      .split(
-                                        /(\[W[1-6]\]|[A-Z_]{4,}|[a-z]+\([^)]*\))/,
-                                      )
-                                      .map((part, k) =>
-                                        k % 2 ? (
-                                          <code key={k}>{part}</code>
-                                        ) : (
-                                          part
-                                        ),
-                                      )}
-                                  </p>
-                                ))}
-                            </div>
-                          ))}
-                      </div>
-                    </article>
-                  </div>
-                  <aside>
-                    <article>
-                      <small>01 / Choose a language</small>
-                      <div className="chips">
-                        {(Object.keys(languages) as Lang[]).map((l) => (
-                          <button
-                            className={lang === l ? "" : "quiet"}
-                            aria-pressed={lang === l}
-                            key={l}
-                            onClick={() => selectLanguage(l)}
-                          >
-                            {languages[l]}
-                          </button>
-                        ))}
-                      </div>
-                      <a className="btn" download href={"/api/starter/" + lang}>
-                        <Download /> Download {languages[lang]} starter
-                      </a>
-                      <p>
-                        Edit <code>{files[lang]}</code> in your IDE.
-                      </p>
-                    </article>
-                    <article>
-                      <small>03 / Work locally</small>
-                      <p>
-                        Use a fresh personal GitHub repo with a README and an
-                        existing branch. Save the ZIP in Downloads. Replace
-                        placeholders and check staged files before pushing.
-                      </p>
-                      <details>
-                        <summary>Clone and push commands</summary>
-                        <pre>{commands}</pre>
-                      </details>
-                      <p>
-                        {demo
-                          ? "Only the demo buttons create activity here."
-                          : "Check History after a push. Only the linked branch is tracked."}
-                      </p>
-                    </article>
-                  </aside>
-                </section>
               </section>
             </>
           )}
@@ -1378,7 +993,7 @@ export default function Dashboard({
       )}
       {view === "profile" && (
         <>
-          <small>Profile / GitHub</small>
+          <small>Profile</small>
           <div className="profile-head">
             {image ? (
               <img
@@ -1395,7 +1010,7 @@ export default function Dashboard({
             )}
             <div>
               <h1>{name || login}</h1>
-              {!anonymousDemo && <p className="profile-meta">@{login}</p>}
+              <p className="profile-meta">@{login}</p>
             </div>
           </div>
           <section className="grid">
@@ -1502,7 +1117,7 @@ export default function Dashboard({
             v{run.version} · {languages[run.lang]} · {run.created}
           </p>
           <article className={detail.failed ? "report failed" : "report"}>
-            <small>GitHub push</small>
+            <small>Sandbox run</small>
             <h2>{run.status.replaceAll("_", " ")}</h2>
             {run.status === blocked ? (
               <>

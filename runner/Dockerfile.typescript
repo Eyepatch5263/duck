@@ -10,14 +10,13 @@ RUN apt-get update \
     && useradd --create-home --uid 10001 --shell /usr/sbin/nologin runner
 
 WORKDIR /judge
-COPY judge /judge/judge
 COPY evaluator/ /judge/evaluator/
 COPY public/ /judge/public/
 COPY runner/aggregator.py /judge/aggregator.py
 COPY runner/run_job.py /judge/run_job.py
 COPY runner/server.py /judge/server.py
 
-RUN chmod +x /judge/judge /judge/run_job.py /judge/server.py \
+RUN chmod +x /judge/run_job.py /judge/server.py \
     && chown -R runner:runner /judge
 
 USER runner

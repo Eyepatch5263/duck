@@ -1,6 +1,6 @@
 import { Brand } from "./brand";
 import { currentAuthSession } from "../lib/session";
-import { GitHubSignInButton } from "./auth-buttons";
+import { ClerkSignInButton } from "./auth-buttons";
 import {
   ArrowDownRight,
   ArrowRight,
@@ -12,36 +12,26 @@ import {
   Layers,
   ShieldCheck,
 } from "lucide-react";
-import { anonymousDemo } from "../lib/auth-config";
 
 export const dynamic = "force-dynamic";
 
 export default async function Landing() {
-  const signed = !anonymousDemo && Boolean(await currentAuthSession());
-  const ctaLabel = anonymousDemo ? "Open practice" : signed ? "Open practice" : "Continue with GitHub";
+  const signed = Boolean(await currentAuthSession());
 
-  const primaryCta = anonymousDemo ? (
-    <a className="ed-btn" href="/api/start">
-      {ctaLabel} <ArrowRight />
-    </a>
-  ) : signed ? (
+  const primaryCta = signed ? (
     <a className="ed-btn" href="/app">
-      {ctaLabel} <ArrowRight />
-    </a>
-  ) : (
-    <GitHubSignInButton className="ed-btn" label={ctaLabel} />
-  );
-
-  const navCta = anonymousDemo ? (
-    <a className="ed-btn ed-btn-sm" href="/api/start">
       Open practice <ArrowRight />
     </a>
-  ) : signed ? (
+  ) : (
+    <ClerkSignInButton className="ed-btn" label="Start practicing" />
+  );
+
+  const navCta = signed ? (
     <a className="ed-btn ed-btn-sm" href="/app">
       Open practice <ArrowRight />
     </a>
   ) : (
-    <GitHubSignInButton className="ed-btn ed-btn-sm" label="Sign in" />
+    <ClerkSignInButton className="ed-btn ed-btn-sm" label="Sign in" />
   );
 
   const layers = [

@@ -11,6 +11,7 @@ export type LspSessionPayload = {
   languageId: string;
   workspaceUri: string;
   documentUri: string;
+  wsUrl?: string;
 };
 
 export type LspStatus = "starting" | "ready" | "unavailable" | "checking";
@@ -61,7 +62,8 @@ export function connectLspSession(
   return new Promise((resolve, reject) => {
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
     const socket = new WebSocket(
-      `${protocol}//${window.location.host}/api/lsp/connect/${encodeURIComponent(session.id)}`,
+      session.wsUrl ??
+        `${protocol}//${window.location.host}/api/lsp/connect/${encodeURIComponent(session.id)}`,
     );
     const usesPullDiagnostics = false;
     let settled = false;
