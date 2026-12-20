@@ -52,8 +52,8 @@ export default async function Landing() {
             <em>Make it hold up.</em>
           </h1>
           <p>
-            Work through realistic system briefs in a focused browser editor.
-            Start with a digital wallet and make every transfer safe.
+            Practice interview-style system briefs in a focused browser editor.
+            Start with a digital wallet and make every transfer atomic.
           </p>
           <div className="actions">
             {enter}
@@ -82,14 +82,14 @@ export default async function Landing() {
               <div><span className="muted">12</span>   to.credit(amount);</div>
             </div>
             <div className="preview-side">
-              <small>SCENARIOS</small>
+              <small>REFERENCE CASES</small>
               <div className="preview-check"><i /><span>Insufficient funds</span></div>
               <div className="preview-check"><i /><span>Transfer history</span></div>
               <div className="preview-check warn"><i /><span>Overflow rollback</span></div>
               <div className="preview-check"><i /><span>Concurrent access</span></div>
             </div>
           </div>
-          <div className="preview-foot"><span>Private draft · autosaved on demand</span><strong><Check /> 13 scenarios</strong></div>
+          <div className="preview-foot"><span>Private draft · save on demand</span><strong><Check /> 13 reference cases</strong></div>
         </div>
       </section>
       <div className="langs" aria-label="Supported languages">
@@ -130,7 +130,7 @@ export default async function Landing() {
         {[
           ["Choose a brief", "Explore ten machine-coding prompts. Digital Wallet is the first complete challenge, with starters in five languages."],
           ["Work in the browser", "Edit in a syntax-highlighted workspace and keep a private draft for each language."],
-          ["Review the result", demo ? "Explore fixed, pre-verified reports across 13 scenarios. Demo reports do not execute editor code." : "Your draft is saved. Secure judging and GitHub Actions publishing are not enabled yet."],
+          ["Review the result", demo ? "Explore fixed, pre-verified reports across 13 scenarios. Demo reports do not execute editor code." : "Publishing creates a GitHub commit and starts the repository workflow. Demo reports are fixed examples, not runs of your editor code."],
         ].map(([title, description], i) => (
           <div className="step" key={title}>
             <small>0{i + 1}</small>

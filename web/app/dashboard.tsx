@@ -352,9 +352,9 @@ export default function Dashboard({
   }
   return (
     <main data-ready={ready} className={"workspace " + view}>
-      <header>
+      <header className="app-header">
         <Brand />
-        <nav>
+        <nav className="app-nav" aria-label="Main navigation">
           <a href="/app">
             <LayoutGrid />
             Practice
@@ -448,7 +448,7 @@ export default function Dashboard({
               <i />
               <div>
                 <strong>01</strong>
-                <span>tested</span>
+                <span>complete</span>
               </div>
             </div>
           </section>
@@ -507,7 +507,7 @@ export default function Dashboard({
                   <h3>{p.title}</h3>
                   {p.id === "wallet" && (
                     <span className="tested-pill">
-                      <CheckCircle2 /> TESTED
+                      <CheckCircle2 /> FULL CHALLENGE
                     </span>
                   )}
                 </div>
@@ -663,6 +663,10 @@ export default function Dashboard({
                       {lspStatus === "unavailable" && lspMessage && (
                         <p className="lsp-message">{lspMessage}</p>
                       )}
+                      <p className="execution-note">
+                        Compiler and editor diagnostics only · this is not a
+                        test-case run.
+                      </p>
                     </div>
                   )}
                   <div className="editor-actions">
@@ -679,6 +683,7 @@ export default function Dashboard({
                         disabled={checking || draftState === "loading"}
                         onClick={runCompilerCheck}
                       >
+                        <FileCode2 />
                         {checking ? "Checking…" : "Check code"}
                       </button>
                       <button
