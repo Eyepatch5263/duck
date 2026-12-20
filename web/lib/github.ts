@@ -3,6 +3,17 @@ import { verify } from "@octokit/webhooks-methods";
 import type { Store } from "./db";
 import { files, languages, type Repo, type Lang } from "./data";
 export type Identity = { user: string; github: string; login: string };
+
+function normalizePrivateKey(raw?: string) {
+  let key = (raw ?? "").trim();
+  if (
+    (key.startsWith('"') && key.endsWith('"')) ||
+    (key.startsWith("'") && key.endsWith("'"))
+  ) {
+    key = key.slice(1, -1);
+  }
+  return key.replace(/\\n/g, "\n").replace(/\r/g, "");
+}
 export function allowed(account: Identity, installation: any, repos: any[]) {
   if (
     !/^\d+$/.test(account.github) ||
@@ -33,7 +44,7 @@ export async function choices(account: Identity) {
   if (!/^[a-z0-9-]+$/i.test(account.login)) return [];
   const auth = createAppAuth({
     appId: process.env.GITHUB_APP_ID!,
-    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+    privateKey: normalizePrivateKey(process.env.GITHUB_PRIVATE_KEY),
   });
   async function get(path: string, token: string) {
     const res = await fetch("https://api.github.com" + path, {
@@ -158,7 +169,7 @@ export async function publishToGitHub(
 
   const auth = createAppAuth({
     appId: process.env.GITHUB_APP_ID!,
-    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+    privateKey: normalizePrivateKey(process.env.GITHUB_PRIVATE_KEY),
   });
   const { token } = await auth({
     type: "installation",
@@ -240,7 +251,7 @@ export async function publishToCentralRepo(
   }
   const auth = createAppAuth({
     appId: process.env.GITHUB_APP_ID!,
-    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+    privateKey: normalizePrivateKey(process.env.GITHUB_PRIVATE_KEY),
   });
   const appAuth = await auth({ type: "app" });
   const installRes = await fetch(
@@ -333,7 +344,7 @@ export async function getWorkflowRunStatus(
   }
   const auth = createAppAuth({
     appId: process.env.GITHUB_APP_ID!,
-    privateKey: process.env.GITHUB_PRIVATE_KEY!.replace(/\\n/g, "\n"),
+    privateKey: normalizePrivateKey(process.env.GITHUB_PRIVATE_KEY),
   });
   const appAuth = await auth({ type: "app" });
   const installRes = await fetch(

@@ -43,8 +43,12 @@ def evaluate(name, work):
         return "COMPILE_ERROR", 0, 0
     if code:
         raise RuntimeError("Compiler unavailable")
-    code = run(work, "mvn", "-B", "-q", "-Dfixture=" + str(work / "classes"),
-               "-Dmaven.test.failure.ignore=true", "test")
+    import os
+    mvn_args = ["mvn", "-B", "-q"]
+    if os.environ.get("MAVEN_REPO_LOCAL"):
+        mvn_args.extend(["-o", "-Dmaven.repo.local=" + os.environ["MAVEN_REPO_LOCAL"]])
+    mvn_args.extend(["-Dfixture=" + str(work / "classes"), "-Dmaven.test.failure.ignore=true", "test"])
+    code = run(work, *mvn_args)
     if code:
         raise RuntimeError("Maven failed")
     report = ET.parse(work / "target/surefire-reports/TEST-WalletTest.xml")

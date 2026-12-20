@@ -7,6 +7,7 @@ import { mergeDiagnostics, type LintDiagnostic } from "../lib/lsp-protocol";
 import type { LspStatus } from "./lsp-client";
 import {
   Boxes,
+  AlertCircle,
   ArrowRight,
   ArrowLeft,
   ChevronDown,
@@ -20,6 +21,8 @@ import {
   Code2,
   Save,
   Clock3,
+  Play,
+  Send,
   LockKeyhole,
   FileCode2,
   BookOpen,
@@ -118,6 +121,20 @@ export default function Dashboard({
   } | null>(null);
   const [updated, setUpdated] = useState("");
   const [checking, setChecking] = useState(false);
+  const [running, setRunning] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [consoleResult, setConsoleResult] = useState<{
+    mode: "sample" | "submit";
+    verdict: string;
+    output: string;
+    durationMs?: number;
+    total?: number;
+    passed?: number;
+    failed?: number;
+    failedIds?: string[];
+    id?: string;
+    ok?: boolean;
+  } | null>(null);
   const [lspDiagnostics, setLspDiagnostics] = useState<LintDiagnostic[]>([]);
   const [lspStatus, setLspStatus] = useState<LspStatus>("starting");
   const [lspMessage, setLspMessage] = useState("");
@@ -220,6 +237,57 @@ export default function Dashboard({
       setError(e instanceof Error ? e.message : "Code check failed.");
     } finally {
       setChecking(false);
+    }
+  }
+  async function runSampleTests() {
+    setRunning(true);
+    setError("");
+    setConsoleResult(null);
+    try {
+      const response = await fetch("/api/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang, source }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Could not run sample tests.");
+      setConsoleResult(result);
+    } catch (e) {
+      setConsoleResult({
+        mode: "sample",
+        verdict: "JUDGE_ERROR",
+        output: e instanceof Error ? e.message : "Could not run sample tests.",
+        ok: false,
+      });
+    } finally {
+      setRunning(false);
+    }
+  }
+  async function submitSolution() {
+    setSubmitting(true);
+    setError("");
+    setConsoleResult(null);
+    try {
+      const response = await fetch("/api/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ lang, source }),
+      });
+      const result = await response.json();
+      if (!response.ok)
+        throw new Error(result.error || "Submission failed.");
+      setDraftState("saved");
+      setConsoleResult(result);
+    } catch (e) {
+      setConsoleResult({
+        mode: "submit",
+        verdict: "JUDGE_ERROR",
+        output: e instanceof Error ? e.message : "Submission failed.",
+        ok: false,
+      });
+    } finally {
+      setSubmitting(false);
     }
   }
   async function publishDraft() {
@@ -368,7 +436,6 @@ export default function Dashboard({
             Profile
           </a>
         </nav>
-        {anonymousDemo && <span className="badge">Demo</span>}
         {!anonymousDemo && (
           <div className="user-menu" ref={menuRef}>
             <button
@@ -414,17 +481,6 @@ export default function Dashboard({
           </div>
         )}
       </header>
-      {anonymousDemo ? (
-        <div className="notice">
-          Demo workspace · Pushes replay previously verified examples. Progress
-          belongs to this browser.
-        </div>
-      ) : !demo ? (
-        <div className="notice">
-          Runner not configured · Linked pushes are recorded and blocked. No
-          code runs.
-        </div>
-      ) : null}
       {view === "home" && (
         <>
           <section className="page-heading library-heading">
@@ -628,8 +684,18 @@ export default function Dashboard({
                   {draftState !== "loading" && (
                     <div className="lint-panel" aria-live="polite">
                       {diagnostics.length === 0 ? (
-                        <div className="lint-ok">
-                          <CheckCircle2 />
+                        <div
+                          className={
+                            lspStatus === "unavailable" && !checkEngine
+                              ? "lint-ok lint-muted"
+                              : "lint-ok"
+                          }
+                        >
+                          {lspStatus === "unavailable" && !checkEngine ? (
+                            <AlertCircle />
+                          ) : (
+                            <CheckCircle2 />
+                          )}
                           <span>
                             {checkEngine
                               ? `Compiler check completed (${checkEngine}); no compiler diagnostics.`
@@ -676,18 +742,28 @@ export default function Dashboard({
                         ? `Last saved ${new Date(updated).toLocaleString()}`
                         : "Private draft · saved to your account"}
                     </span>
-                    <div className="row">
+                    <div className="editor-btn-group">
                       <button
                         type="button"
                         className="quiet"
-                        disabled={checking || draftState === "loading"}
+                        disabled={checking || running || submitting || draftState === "loading"}
                         onClick={runCompilerCheck}
                       >
                         <FileCode2 />
                         {checking ? "Checking…" : "Check code"}
                       </button>
                       <button
-                        className="btn"
+                        type="button"
+                        className="quiet"
+                        disabled={running || submitting || draftState === "loading"}
+                        onClick={runSampleTests}
+                      >
+                        <Play />
+                        {running ? "Running…" : "Run Tests"}
+                      </button>
+                      <button
+                        type="button"
+                        className="quiet"
                         disabled={
                           saving ||
                           draftState === "loading" ||
@@ -698,8 +774,72 @@ export default function Dashboard({
                         <Save />
                         {saving ? "Saving…" : "Save draft"}
                       </button>
+                      <button
+                        type="button"
+                        className="btn btn-submit"
+                        disabled={submitting || running || draftState === "loading"}
+                        onClick={submitSolution}
+                      >
+                        <Send />
+                        {submitting ? "Submitting…" : "Submit"}
+                      </button>
                     </div>
                   </div>
+                  {(running || submitting || consoleResult) && (
+                    <div className="test-console" aria-live="polite">
+                      <div className="console-head">
+                        <span className="console-title">
+                          {running
+                            ? "Running sample tests in sandbox…"
+                            : submitting
+                              ? "Evaluating full suite in sandbox…"
+                              : consoleResult?.mode === "submit"
+                                ? "Submission Result"
+                                : "Sample Test Output"}
+                        </span>
+                        {consoleResult && (
+                          <div className="console-meta">
+                            <span
+                              className={`console-verdict ${consoleResult.ok ? "pass" : "fail"}`}
+                            >
+                              {consoleResult.verdict}
+                            </span>
+                            {typeof consoleResult.total === "number" &&
+                              consoleResult.total > 0 && (
+                                <span className="console-stat">
+                                  {consoleResult.passed}/{consoleResult.total}{" "}
+                                  passed
+                                </span>
+                              )}
+                            {typeof consoleResult.durationMs === "number" && (
+                              <span className="console-stat">
+                                {(consoleResult.durationMs / 1000).toFixed(2)}s
+                              </span>
+                            )}
+                            {consoleResult.id && (
+                              <a
+                                className="console-link"
+                                href="/app/profile"
+                              >
+                                View on profile →
+                              </a>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                      {consoleResult?.output && (
+                        <pre className="console-output">
+                          {consoleResult.output}
+                        </pre>
+                      )}
+                      {consoleResult?.failedIds?.length ? (
+                        <div className="console-failed">
+                          Failed scenarios:{" "}
+                          <code>{consoleResult.failedIds.join(", ")}</code>
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
                   {error && <p role="alert">{error}</p>}
                   <div className="publish-box">
                     <GitBranch />
@@ -839,31 +979,6 @@ export default function Dashboard({
                       <code>{files[lang]}</code>
                     </p>
                   </article>
-                  {demo && (
-                    <article className="panel">
-                      <small>
-                        <GitBranch /> SAMPLE REPORTS
-                      </small>
-                      <h3>Try the deterministic checker</h3>
-                      <p>
-                        These are pre-verified examples and do not run the code
-                        in your editor.
-                      </p>
-                      <button
-                        disabled={busy}
-                        onClick={() => action("replay", "reference")}
-                      >
-                        Demo push · Correct
-                      </button>
-                      <button
-                        className="quiet"
-                        disabled={busy}
-                        onClick={() => action("replay", "wrong")}
-                      >
-                        Demo push · Rollback bug
-                      </button>
-                    </article>
-                  )}
                 </aside>
               </section>
               <section className="legacy-columns">
@@ -1055,7 +1170,7 @@ export default function Dashboard({
       )}
       {view === "profile" && (
         <>
-          <small>Profile / {anonymousDemo ? "Demo activity" : "GitHub"}</small>
+          <small>Profile / GitHub</small>
           <div className="profile-head">
             {image ? (
               <img
@@ -1077,11 +1192,11 @@ export default function Dashboard({
           </div>
           <section className="grid">
             <article>
-              <small>{demo ? "Example runs" : "Submissions"}</small>
+              <small>Submissions</small>
               <h2>{runs.length}</h2>
             </article>
             <article>
-              <small>{demo ? "Passing replays" : "Accepted"}</small>
+              <small>Accepted</small>
               <h2>{accepted.length}</h2>
             </article>
             <article>
@@ -1089,13 +1204,6 @@ export default function Dashboard({
               <h2>{new Set(runs.map((r) => r.lang)).size} / 5</h2>
             </article>
           </section>
-          <p>
-            {demo
-              ? "Replays do not count as personal solutions."
-              : link
-                ? link.fullname + " · " + link.branch
-                : "No repository linked."}
-          </p>
           <h2>Recent activity</h2>
           {recent(runs.slice(0, 4))}
         </>
@@ -1117,9 +1225,7 @@ export default function Dashboard({
             v{run.version} · {languages[run.lang]} · {run.created}
           </p>
           <article className={detail.failed ? "report failed" : "report"}>
-            <small>
-              {demo ? "Verified replay · " + detail.example : "GitHub push"}
-            </small>
+            <small>GitHub push</small>
             <h2>{run.status.replaceAll("_", " ")}</h2>
             {run.status === blocked ? (
               <>

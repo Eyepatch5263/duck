@@ -81,7 +81,7 @@ export function connectLspSession(
     const initializeRequestId = 1;
     const timeout = window.setTimeout(() => {
       fail("Language server did not become ready in time.");
-    }, 30_000);
+    }, 90_000);
 
     const send = (message: unknown) => {
       if (socket.readyState === WebSocket.OPEN)

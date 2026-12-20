@@ -5,7 +5,7 @@ on:
     branches:
       - "submissions/**"
     paths:
-      - "submissions/digital-wallet/v1/users/**"
+      - "submissions/**"
 
   pull_request:
     branches: [main]

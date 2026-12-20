@@ -25,16 +25,40 @@ RUN apt-get update \
        libicu72 libssl3 python3 python3-venv tar zlib1g \
     && rm -rf /var/lib/apt/lists/*
 
-# Eclipse JDT LS 1.64.0 (published SHA-256) and Eclipse Temurin JDK 25.0.5.
+# Eclipse JDT Language Server
 RUN set -eux; \
-    mkdir -p /opt/jdtls /opt/java; \
-    curl -fsSL "https://download.eclipse.org/jdtls/milestones/${JDTLS_VERSION}/jdt-language-server-${JDTLS_VERSION}-202612071418.tar.gz" -o /tmp/jdtls.tar.gz; \
-    echo '3621cbc4649c676873676bfde8bcf07bf3ed08da19e04bd98ab8aff5debdf6fd  /tmp/jdtls.tar.gz' | sha256sum -c -; \
+    mkdir -p /opt/jdtls; \
+    curl -fSL \
+        --http1.1 \
+        --retry 5 \
+        --retry-all-errors \
+        --retry-delay 5 \
+        --connect-timeout 30 \
+        --max-time 600 \
+        "https://download.eclipse.org/jdtls/milestones/${JDTLS_VERSION}/jdt-language-server-${JDTLS_VERSION}-202612071418.tar.gz" \
+        -o /tmp/jdtls.tar.gz; \
+    echo '3621cbc4649c676873676bfde8bcf07bf3ed08da19e04bd98ab8aff5debdf6fd  /tmp/jdtls.tar.gz' \
+        | sha256sum -c -; \
     tar -xzf /tmp/jdtls.tar.gz -C /opt/jdtls; \
-    curl -fsSL 'https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz' -o /tmp/temurin.tar.gz; \
-    echo '760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0  /tmp/temurin.tar.gz' | sha256sum -c -; \
-    tar -xzf /tmp/temurin.tar.gz --strip-components=1 -C /opt/java; \
-    rm /tmp/jdtls.tar.gz /tmp/temurin.tar.gz
+    rm /tmp/jdtls.tar.gz
+
+# Eclipse Temurin JDK
+RUN set -eux; \
+    mkdir -p /opt/java; \
+    curl -fSL \
+        --http1.1 \
+        --retry 5 \
+        --retry-all-errors \
+        --retry-delay 5 \
+        --connect-timeout 30 \
+        --max-time 600 \
+        "https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz" \
+        -o /tmp/temurin.tar.gz; \
+    echo '760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0  /tmp/temurin.tar.gz' \
+        | sha256sum -c -; \
+    tar -xzf /tmp/temurin.tar.gz \
+        --strip-components=1 -C /opt/java; \
+    rm /tmp/temurin.tar.gz
 
 # Go toolchain checksum is from go.dev/dl; gopls is built from a pinned Go module release.
 RUN set -eux; \
@@ -73,9 +97,11 @@ COPY --chown=node:node web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY --chown=node:node web/ ./
 COPY --chown=node:node public/ /app/public/
-RUN npm test && npm run check && npm run build
+RUN npm test && npm run check && npm run build \
+    && mkdir -p /app/web/.next/cache/images \
+    && chown -R node:node /app/web/.next
 
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000 BUILDROUND_MODE=demo
+ENV NODE_ENV=production HOST=0.0.0.0 HOSTNAME=0.0.0.0 PORT=3000 BUILDROUND_MODE=live
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
   CMD node -e "fetch('http://127.0.0.1:3000/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"

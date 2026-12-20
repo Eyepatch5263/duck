@@ -2,7 +2,7 @@ import { DatabaseSync } from "node:sqlite";
 import postgres from "postgres";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { sql } from "drizzle-orm";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { blocked, type Run, type Repo } from "./data";
 
 import { d1Query, useD1 } from "./d1";
@@ -39,6 +39,9 @@ export function store(file: string, url?: string, remoteD1 = false) {
     );
     await q(
       "CREATE TABLE IF NOT EXISTS drafts (owner text not null,problem text not null,version text not null,lang text not null,source text not null,updated text not null,primary key(owner,problem,version,lang))",
+    );
+    await q(
+      "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
     );
     await q("CREATE INDEX IF NOT EXISTS recent ON runs(owner,created)");
   })();
@@ -102,6 +105,54 @@ export function store(file: string, url?: string, remoteD1 = false) {
         updated,
       );
       return updated;
+    },
+    async recordSubmission(
+      owner: string,
+      lang: string,
+      source: string,
+      verdict: string,
+      passed: number,
+      total: number,
+      failed: number,
+      details: string,
+    ) {
+      await ready;
+      if (remoteD1) {
+        await q(
+          "CREATE TABLE IF NOT EXISTS submissions (id text primary key,owner text not null,problem text not null,version text not null,lang text not null,source text not null,verdict text not null,passed integer not null,total integer not null,failed integer not null,details text not null,created text not null)",
+        );
+      }
+      const id = randomUUID();
+      const created = new Date().toISOString();
+      const sha = createHash("sha256")
+        .update(`${id}:${source}`)
+        .digest("hex")
+        .slice(0, 12);
+      await q(
+        "insert into submissions(id,owner,problem,version,lang,source,verdict,passed,total,failed,details,created) values(?,?,'wallet','1',?,?,?,?,?,?,?,?)",
+        id,
+        owner,
+        lang,
+        source,
+        verdict,
+        String(passed),
+        String(total),
+        String(failed),
+        details,
+        created,
+      );
+      await q(
+        "insert into runs(id,owner,repo,branch,problem,version,lang,sha,delivery,status,created,details) values(?,?,'editor','sandbox','wallet','1',?,?,?,?,?,?)",
+        id,
+        owner,
+        lang,
+        sha,
+        id,
+        verdict,
+        created,
+        details,
+      );
+      return id;
     },
     async match(
       repo: string,

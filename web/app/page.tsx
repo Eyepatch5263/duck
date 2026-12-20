@@ -12,13 +12,12 @@ import {
   Wind,
 } from "lucide-react";
 import { anonymousDemo } from "../lib/auth-config";
-import { demo } from "../lib/db";
 export const dynamic = "force-dynamic";
 export default async function Landing() {
   const signed = !anonymousDemo && Boolean(await currentAuthSession());
   const enter = anonymousDemo ? (
     <a className="btn" href="/api/start">
-      Try the demo <ArrowRight />
+      Open practice <ArrowRight />
     </a>
   ) : signed ? (
     <a className="btn" href="/app">
@@ -130,7 +129,7 @@ export default async function Landing() {
         {[
           ["Choose a brief", "Explore ten machine-coding prompts. Digital Wallet is the first complete challenge, with starters in five languages."],
           ["Work in the browser", "Edit in a syntax-highlighted workspace and keep a private draft for each language."],
-          ["Review the result", demo ? "Explore fixed, pre-verified reports across 13 scenarios. Demo reports do not execute editor code." : "Publishing creates a GitHub commit and starts the repository workflow. Demo reports are fixed examples, not runs of your editor code."],
+          ["Review the result", "Run sample tests in the isolated sandbox, submit for the full deterministic suite across 13 scenarios, or publish directly to GitHub."],
         ].map(([title, description], i) => (
           <div className="step" key={title}>
             <small>0{i + 1}</small>
@@ -139,9 +138,45 @@ export default async function Landing() {
           </div>
         ))}
       </section>
-      <footer>
-        <Brand />
-        <a href="#">Back to top ↑</a>
+      <footer className="site-footer">
+        <div className="footer-grid">
+          <div className="footer-brand">
+            <Brand />
+            <p>
+              Focused machine-coding practice with realistic system briefs,
+              live compiler checks, and deterministic judging.
+            </p>
+          </div>
+          <div className="footer-col">
+            <small>Practice</small>
+            <a href="#library">Digital Wallet</a>
+            <a href="#guide">How it works</a>
+            <a href="/app">Open workspace</a>
+          </div>
+          <div className="footer-col">
+            <small>Languages</small>
+            <span>Java 21</span>
+            <span>C++ 17</span>
+            <span>C# / .NET 8</span>
+            <span>Python 3.12</span>
+            <span>Go 1.23</span>
+          </div>
+          <div className="footer-col">
+            <small>Project</small>
+            <a
+              href="https://github.com/Eyepatch5263/duck"
+              target="_blank"
+              rel="noreferrer"
+            >
+              GitHub Repository <ArrowUpRight />
+            </a>
+            <a href="/app/problem/wallet">Wallet v1 Spec</a>
+          </div>
+        </div>
+        <div className="footer-bottom">
+          <span>© 2026 Duck. Build systems that hold up.</span>
+          <a href="#">Back to top ↑</a>
+        </div>
       </footer>
     </main>
   );
