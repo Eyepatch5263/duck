@@ -1,176 +1,90 @@
-# Duck web app
+<div align="center">
 
-## Try it
+# Duck
 
-Use Node.js 24 and npm. From the project root run `sh demo`. Open
-http://127.0.0.1:3000 on the same computer. This starts Duck's loopback-only
-custom Next.js/Node development server. The first run needs npm registry access.
-Alternatively run `cd web && npm ci && npm run dev`. Keep the sibling public
-folder intact. `npm run start` starts the same custom server in production mode;
-do not replace it with `next start`, because Duck handles WebSocket upgrades.
+![Next.js](https://img.shields.io/badge/Next.js-16.5-000000?style=flat&logo=nextdotjs&logoColor=white)
+![React](https://img.shields.io/badge/React-19-149ECA?style=flat&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=flat&logo=typescript&logoColor=white)
+![Monaco Editor](https://img.shields.io/badge/Editor-Monaco-007ACC?style=flat&logo=visualstudiocode&logoColor=white)
+![Auth](https://img.shields.io/badge/Auth-Clerk-6C47FF?style=flat&logo=clerk&logoColor=white)
+![Database](https://img.shields.io/badge/PostgreSQL-Drizzle%20ORM-4169E1?style=flat&logo=postgresql&logoColor=white)
+![Cloudflare D1](https://img.shields.io/badge/Cloudflare%20D1-SQLite-F38020?style=flat&logo=cloudflare&logoColor=white)
+![LSP](https://img.shields.io/badge/LSP-WebSocket%20JSON--RPC-010101?style=flat&logo=socketdotio&logoColor=white)
+![Docker](https://img.shields.io/badge/Runners-Docker-2496ED?style=flat&logo=docker&logoColor=white)
+![Vercel](https://img.shields.io/badge/Web-Vercel-000000?style=flat&logo=vercel&logoColor=white)
+![Java](https://img.shields.io/badge/Java-21-ED8B00?style=flat&logo=openjdk&logoColor=white)
+![C++](https://img.shields.io/badge/C%2B%2B-20-00599C?style=flat&logo=cplusplus&logoColor=white)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
+![Go](https://img.shields.io/badge/Go-1.23-00ADD8?style=flat&logo=go&logoColor=white)
 
-Select **Try the demo → Digital Wallet** to edit the public starter in the
-browser. Switch among Java, C++, C#, Python and Go, then save a private draft.
-Use **Demo push · Rollback bug** to view its four pre-recorded failed
-scenarios, then **Demo push · Correct** to compare. These sample reports are
-not produced from editor contents. History stores both examples and Profile
-summarizes replays. Try filtering the catalog or downloading a starter.
-A terminal and the five compilers are unnecessary for using the running demo.
-Only the first problem has a judge. The other nine are self-guided specifications.
+</div>
 
-The browser editor is Monaco. Live diagnostics are advisory language-server
-feedback for Java, C++, C#, Python and Go; the explicit **Check** action runs a
-local compiler or syntax check. Neither is a judge result, a correctness verdict,
-or a submission. The editor keeps one language-server process warm for its
-temporary session; it does not launch a container on each keystroke. See
-[LSP design and security boundaries](LSP-DESIGN.md).
+Duck is a low-level design and machine-coding practice platform featuring **33 system-design problems**, multi-package starter codebases across **5 languages** (`Java`, `C++`, `TypeScript`, `Python`, `Go`), zoomable UML class diagrams, live LSP diagnostics, and a **6-layer deterministic evaluation engine** (zero AI involvement).
 
-Without `BETTER_AUTH_SECRET`, demo mode uses a random, seven-day HTTP-only cookie and local SQLite file
-buildround-demo.sqlite. It accepts two named recordings per language from
-lib/records.json. The CLI verifier compares these to fresh native reports.
-Demo pushes never contact GitHub or execute code. They have replay IDs and no
-Git commit. Deleting the local database resets all demo activity.
+## Features
 
-Drafts are stored per user, problem version and language. In demo mode they
-live in the local SQLite database. The online editor loads the exact public
-`Solution` starter; it does not run or submit source code. The Publish control
-stays disabled until the secure judging backend is implemented.
+- **33 Real-World LLD Problems**: Structured system-design prompts (Parking Lot, Vending Machine, Elevator System, Splitwise, LRU Cache, Stack Overflow, and more) with functional requirements and entity breakdowns.
+- **Multi-Package Browser IDE**: Monaco editor with custom themes, recursive collapsible package/folder explorer, multi-file editing, and starter ZIP downloads across **Java, C++, TypeScript, Python, and Go**.
+- **Zoomable UML Class Diagrams**: Lossless WebP UML diagrams for every problem with modal expand, `+`/`-` controls, keyboard shortcuts, and scroll zoom.
+- **Live Language-Server Diagnostics**: Real-time LSP feedback via `jdtls`, `clangd`, `typescript-language-server`, `pyright`, and `gopls` over WebSocket JSON-RPC.
+- **6-Layer Deterministic Engine**: Evaluates submissions across **Functional**, **Property-Based**, **Concurrency**, **Complexity & Scale**, **Architecture**, and **Static Analysis (SARIF v2.1.0)** into a reproducible `0–100` (`A–F`) report — zero AI variance.
+- **Clerk Auth & Submission History**: Per-user drafts, run logs, full evaluation breakdowns, and multi-file code snapshots stored in PostgreSQL, Cloudflare D1, or local SQLite.
 
-## Test Better Auth sign-in locally
+## Architecture (Vercel + Cloud Docker)
 
-Copy `.env.example` to `.env.local` in the web directory. Keep
-`BUILDROUND_MODE=demo`, set `BETTER_AUTH_SECRET` (e.g. `openssl rand -hex 32`),
-`BETTER_AUTH_URL=http://localhost:3000`, and optionally set `GITHUB_CLIENT_ID`
-and `GITHUB_CLIENT_SECRET` for GitHub OAuth. Restart `npm run dev`, open
-http://localhost:3000 and sign up or sign in at `/signin` or `/signup`.
-Practice requires a connected GitHub account. Replays are saved in SQLite under
-the Better Auth user ID. Previous anonymous replays stay with their browser
-session.
+- **Web App (`web/`)**: Next.js App Router deployed to **Vercel** (Root Directory: `machine-coding/web`). Uses **Clerk** (`@clerk/nextjs`) for authentication and **PostgreSQL / Cloudflare D1** (with local `duck.sqlite` fallback) for drafts, runs, and submissions.
+- **Isolated Language Runners (`docker-compose.yml`)**: Five no-network, read-only Docker containers (`runner-java`, `runner-cpp`, `runner-typescript`, `runner-python`, `runner-go`) executing functional, property-based, concurrency, complexity, architecture, and SARIF static checks aggregated into a `0–100` (`A–F`) deterministic report.
+- **Standalone WebSocket LSP (`lsp/`)**: A 6th Docker container running `jdtls`, `clangd`, `typescript-language-server`, `pyright`, and `gopls` for live editor diagnostics over `wss://`.
 
-## Cloudflare D1
+## Local Development
 
-D1 can store Better Auth users, sessions and GitHub accounts alongside practice
-history and repository links. The Next.js server connects through the D1 HTTP
-API. Use separate databases for development and live data.
+From `machine-coding/web`:
 
-1. Create a D1 database in Cloudflare and copy its database ID and account ID.
-2. Apply the initial schema from the web directory using an authenticated Wrangler CLI.
-   Replace `buildround-dev` with your database name.
-
-   ```sh
-   npx wrangler d1 execute buildround-dev --remote --file=migrations/0001_buildround.sql
-   npx wrangler d1 execute buildround-dev --remote --file=migrations/0002_drafts.sql
-   ```
-
-3. In `.env.local`, set `BUILDROUND_DATABASE=d1`, `CLOUDFLARE_ACCOUNT_ID`,
-   `CLOUDFLARE_D1_DATABASE_ID`, and a server-side `CLOUDFLARE_API_TOKEN`
-   with D1 write access for that account. Restart the app. Switching databases
-   starts a fresh workspace. Existing SQLite and PostgreSQL data stays in place.
-
-## Production container
-
-The repository-root [Dockerfile](../Dockerfile) packages the custom Node server
-and all five language-server/compiler toolchains. It pins the Node base-image
-digest, verifies published JDT-LS, Temurin, Go and .NET archive checksums, and
-installs version-pinned gopls, Pyright and Roslyn. Its build runs `npm test`,
-`npm run check` and `npm run build`; GitHub Actions builds (but does not publish)
-the image on relevant pushes and pull requests. The image currently targets
-`linux/amd64`.
-
-From the repository root, build and run a local demo container with:
-
-```sh
-docker build -t duck-web:local .
-docker run --rm --name duck-web -p 3000:3000 \
-  --memory=6g --cpus=2 --pids-limit=512 duck-web:local
+```bash
+npm ci
+npm run dev
 ```
 
-The demo uses a local SQLite file inside the container; its data is disposable
-when the container is removed. For a live deployment, inject the settings and
-secrets from `.env.example` using the host's secret manager, configure D1 or a
-dedicated PostgreSQL database, and follow [Live mode](#live-mode). Place a TLS
-reverse proxy in front of the container and allow HTTP/WebSocket upgrade traffic
-to the app. Run the custom `npm start` server in a persistent container or
-equivalent WebSocket-capable Node host; a serverless-only Next.js deployment is
-not compatible with its child-process/WebSocket bridge. Restrict concurrency,
-CPU, memory, process count and network access, and measure image pull/build time,
-cold server startup, first diagnostic, and warm incremental diagnostics on the
-target host before choosing production limits.
+Open `http://localhost:3000`. Note that `npm run dev` runs `tsx server.ts --dev` so WebSocket LSP upgrades work locally on the same port.
 
-This image is not an execution sandbox. The Roslyn language-server documentation
-warns that loading files or projects can execute code, and compilers and language
-servers are attack surfaces. Do not expose it to untrusted public traffic until
-an audited, isolated worker/security design, process and memory limits, and
-language-server startup/diagnostic checks have been reviewed. Live diagnostics
-and **Check** remain separate from judging and publishing.
+### Verification Commands
 
-## Live mode
+```bash
+npm test          # Node test suite (tests/*.test.ts)
+npm run check     # TypeScript typecheck (tsc --noEmit)
+npm run build     # Production Next.js build
+```
 
-Live mode authenticates and records pushes. **There is no execution backend.**
-Every eligible commit is stored as blocked. Runner not configured is an
-operational state with no score. There is no automatic retry or user-code fetch.
-When a provider request fails, the webhook responds 503. Redeliver from GitHub
-after recovery. Configure trusted HTTPS ingress before testing real deliveries.
-Local npm start binds to loopback. No tunnel or deployment is provided.
+## Cloud Docker Stack (Runners + LSP)
 
-1. Copy .env.example to .env.local. Set BUILDROUND_MODE=live, APP_ORIGIN to
-   the exact HTTPS origin without trailing slash, and configure D1 as above or set DATABASE_URL to a
-   dedicated PostgreSQL database with permission to create tables and indexes.
-   Use encrypted database connections outside local tests. Rebuild when switching
-   modes. SQLite replays and live Postgres records are kept separate.
-2. Set `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `GITHUB_CLIENT_ID`, and
-   `GITHUB_CLIENT_SECRET` for Better Auth. Configure your GitHub OAuth app
-   callback URL as `<APP_ORIGIN>/api/auth/callback/github`. Only a connected
-   GitHub identity can access practice data.
-3. Separately configure a GitHub App. Request repository Metadata read and
-   Contents read for push events. No write or organization permissions. Subscribe
-   to push, use JSON delivery at /api/webhook, set a strong webhook secret and
-   enable TLS verification. Set the numeric App ID, slug, private PEM key
-   (quoted multiline or escaped newlines) and webhook secret on the server.
-   Keep .env.local out of source control. Restrict ingress body size to 25 MB.
-4. Run `npm ci && npm run build && npm start` inside web. In Digital Wallet
-   choose a language, install on a personal account with **Only select
-   repositories**, then refresh and link an owned repository and existing
-   branch. The selector covers the first 100 selected repos. Use a dedicated
-   repo and simple branch names (letters, digits, hyphens and underscores).
-   Linking replaces the account's previous active link. Unlink in the same panel.
-5. Download the ZIP. Clone an initialized repository with a README, switch
-   to the linked branch, unpack at the root, implement the indicated file,
-   run the public test and review changes before committing. Push the branch.
-   Open History to see the immutable SHA. Refresh for later deliveries.
+From `machine-coding/`:
 
-The app checks the GitHub App's user installation using the Better Auth-linked
-GitHub username and numeric provider user ID, and lists repositories with
-a server-side installation token narrowed to metadata. It repeats the lookup
-on linking and before recording a push, checking personal ownership, selected
-access, repository and installation IDs. Organization installations are excluded.
-No login token is used for repository access. All pushes to the bound branch
-count as repository activity, including collaborators. Use a personal repo
-without other writers. No author attribution or plagiarism check is performed.
+```bash
+RUNNER_TOKEN=your-runner-secret LSP_TOKEN=your-lsp-secret APP_ORIGIN=https://your-app.vercel.app docker compose up --build -d
+```
 
-Octokit verifies the SHA-256 signature on the unparsed UTF-8 body. Only push
-events for the bound branch enter the database. The runs table is the durable
-blocked queue and history, with unique delivery and owner/repo/problem/version/
-language/SHA constraints. Browser queries are scoped to the server session.
-No submission scripts, URLs, reports or source enter the judge.
+Services bind to `127.0.0.1` for an HTTPS/WSS reverse proxy (Caddy, Nginx, or Cloudflare Tunnel):
+- `runner-java`: `127.0.0.1:4001 -> 4000`
+- `runner-cpp`: `127.0.0.1:4002 -> 4000`
+- `runner-typescript`: `127.0.0.1:4003 -> 4000`
+- `runner-python`: `127.0.0.1:4004 -> 4000`
+- `runner-go`: `127.0.0.1:4005 -> 4000`
+- `lsp`: `127.0.0.1:4006 -> 4006`
 
-Before enabling execution, implement a separate audited worker using
-credential-free ephemeral isolation with no network, resource limits, trusted
-build configuration, externally held hidden cases and an independent verifier.
-Keep operational failures separate from wrong answers and advisory analysis
-separate from correctness. No static analysis is currently scored or displayed.
+## Vercel Environment Variables
 
-## Checks
+Set these in your Vercel project (Root Directory: `machine-coding/web`):
 
-Run `npm test`, `npm run check`, `npm run build` and `npm start`.
-With the demo server running, set CHROMIUM_PATH to a local Chromium executable
-and run `npm run smoke` in a second terminal. The browser test uses a 390×844
-touch viewport. See ../evaluator/COVERAGE.md for runner checks.
-
-## Provider documentation
-
-- [Better Auth Next.js](https://www.better-auth.com/docs/integrations/next)
-- [Better Auth GitHub OAuth](https://www.better-auth.com/docs/authentication/github)
-- [GitHub App installations](https://docs.github.com/en/rest/apps/apps#get-a-user-installation-for-the-authenticated-app)
-- [Installation tokens](https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-an-installation-access-token-for-a-github-app)
-- [Webhook validation](https://docs.github.com/en/webhooks/using-webhooks/validating-webhook-deliveries)
+- **Clerk**:
+  - `CLERK_PUBLISHABLE_KEY`
+  - `CLERK_SECRET_KEY`
+- **App Origin**:
+  - `BUILDROUND_MODE=live`
+  - `APP_ORIGIN=https://your-app.vercel.app` (no trailing slash)
+- **Database** (choose PostgreSQL or Cloudflare D1):
+  - `DATABASE_URL` (PostgreSQL connection string)
+  - or `BUILDROUND_DATABASE=d1`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_D1_DATABASE_ID`, `CLOUDFLARE_API_TOKEN`
+- **Cloud Runners & LSP**:
+  - `RUNNER_TOKEN`
+  - `RUNNER_JAVA_URL`, `RUNNER_CPP_URL`, `RUNNER_TYPESCRIPT_URL`, `RUNNER_PYTHON_URL`, `RUNNER_GO_URL`
+  - `LSP_URL`, `LSP_WS_URL` (optional; defaults to `LSP_URL` with `ws`/`wss`), `LSP_TOKEN`

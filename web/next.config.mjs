@@ -6,6 +6,9 @@ export default {
     agentUpgrade: false,
     optimizePackageImports: ["lucide-react"],
   },
+  outputFileTracingIncludes: {
+    "/**": ["./problem-assets/**/*"],
+  },
   serverExternalPackages: ["postgres"],
   poweredByHeader: false,
 };

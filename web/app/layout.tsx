@@ -16,8 +16,11 @@ export const metadata = {
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {
+  const publishableKey =
+    process.env.CLERK_PUBLISHABLE_KEY ||
+    process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY;
   return (
-    <ClerkProvider>
+    <ClerkProvider publishableKey={publishableKey}>
       <html lang="en" suppressHydrationWarning>
         <body suppressHydrationWarning>
           <ToastProvider>{children}</ToastProvider>

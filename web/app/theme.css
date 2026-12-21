@@ -2218,6 +2218,7 @@ p {
   position: absolute;
   right: 10px;
   bottom: 10px;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 5px;
